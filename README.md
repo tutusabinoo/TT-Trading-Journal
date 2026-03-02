@@ -1,7 +1,7 @@
 # 📈 TT Trading Journal
 > **Professional Trading Analytics & Journaling System**
 
-O **TT Trading Journal** é um sistema de alta performance desenvolvido para traders que utilizam as metodologias de **Inner Circle Trader (ICT)** e **Smart Money Concepts (SMC)**. Este dashboard transforma dados brutos de corretoras (otimizado para Backpack) em insights acionáveis, focando na curva de patrimônio e métricas de risco real.
+O **TT Trading Journal** é um sistema de alta performance desenvolvido para _Day Traders_. Este dashboard transforma dados brutos de corretoras (otimizado para Backpack) em insights acionáveis, focando na curva de patrimônio e métricas de risco real.
 
 ---
 
