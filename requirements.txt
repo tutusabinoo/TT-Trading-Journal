@@ -6,3 +6,5 @@ python-dotenv
 firebase-admin
 pyrebase4
 google-cloud-firestore
+SQLAlchemy==2.0.46
+
