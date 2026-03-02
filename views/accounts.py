@@ -1,167 +1,152 @@
 import streamlit as st
-import pandas as pd
-import plotly.express as px
-from datetime import date, datetime
-from fpdf import FPDF
+import time
+from modules.database_manager import get_all_accounts, create_account, save_account_config, delete_account
+from database.firebase_manager import criar_usuario_convite, enviar_email_redefinicao
 
-from database.models import Trade
-from modules.database_manager import get_active_account, get_config, get_valor_risco_usd, save_account_config, create_account, delete_account, get_all_accounts, load_trades_df, update_trade, delete_trade, _import_csv_to_db, get_db_session
-from sqlalchemy import select
-from modules.logic_utils import _parse_csv_trades, _fetch_backpack_fills
-from logic.calculator import compute_valor_risco_usd, get_accumulated_series, calculate_win_rate, calculate_expectancy, calculate_profit_factor, get_daily_pnl, calculate_max_drawdown
-
-MOTIVOS_STOP = ["", "Stop de jogo", "Erro técnico/de leitura", "Erro de disciplina"]
-ERROS_COMUNS = ["", "Sufocar o Trade (BE cedo demais)", "Alvo Encurtado (Sair antes do 3:1)", "Ignorar o BTC (Contexto Macro contra)", "FOMO (Forçar setup só pelo RR alto)", "Entrar antes do Sweep (Ignorar liquidez, PDH/L)", "Operar no Ruído (Feriado/Fim de Semana)", "Overtrading (Não respeitar limite de stops)", "Revenge Trading (Vingança)", "Micro-Gerenciamento (CHoCH forçado em LTF)"]
-
-def page_config() -> None:
-    """Aba Configurações Operacionais."""
-    st.title(":material/settings: Configurações Operacionais")
-    config = get_config()
-
-    with st.form("form_config"):
-        st.subheader("Parâmetros Globais")
-        tamanho_banca = st.number_input(
-            "Tamanho da Banca (USD)",
-            min_value=10.0,
-            value=float(config.tamanho_banca_usd),
-            step=500.0,
-            format="%.2f",
-        )
-        risco_pct = st.number_input(
-            "% de Risco por Trade",
-            min_value=0.1,
-            max_value=100.0,
-            value=float(config.risco_pct),
-            step=0.1,
-            format="%.1f",
-        )
-        valor_risco = compute_valor_risco_usd(tamanho_banca, risco_pct)
-        st.info(
-            f"**1R = ${valor_risco:.2f}** — Fórmula: (Banca × % Risco). "
-            "Todas as métricas em USD serão recalculadas ao alterar estas configurações."
-        )
-        submitted = st.form_submit_button("Salvar Configurações")
-
-    if submitted:
-        save_config(tamanho_banca, risco_pct)
-        st.success("Configurações salvas com sucesso!")
-        st.session_state.valor_risco_usd = compute_valor_risco_usd(tamanho_banca, risco_pct)
-        st.rerun()
-
-
-
-@st.dialog("Confirmar Exclusão")
-def confirm_deletion(account_id: int, account_nome: str):
-    st.write(f"Tem certeza que deseja apagar a conta **{account_nome}** e todos os seus trades?")
-    st.write("Esta ação é irreversível.")
-    st.markdown("<br>", unsafe_allow_html=True)
-    
-    if st.button("Sim, excluir tudo", type="primary", use_container_width=True):
-        delete_account(account_id)
-        st.success(f"Conta '{account_nome}' excluída com sucesso.")
-        
-        if "active_account_id" in st.session_state and st.session_state.active_account_id == account_id:
-            del st.session_state["active_account_id"]
-            
-        st.cache_data.clear()
-        st.rerun()
+# Defina aqui o e-mail oficial do dono/admin do sistema
+ADMIN_EMAIL = "arthursabino08@gmail.com"
 
 def show_accounts() -> None:
-    """Aba Gerenciar Contas."""
+    """Aba de Gerenciamento de Múltiplas Contas."""
     st.title(":material/manage_accounts: Gerenciar Contas")
     
+    user_id = st.session_state.get('user_id')
+    user_email = st.session_state.get('user_email', "")
+    
+    if not user_id:
+        st.warning("Usuário não autenticado.")
+        return
+
     accounts = get_all_accounts()
-    
-    st.subheader(":material/list: Suas Contas")
-    
-    if accounts:
-        # Exibe as contas existentes
+
+    if not accounts:
+        st.info("👋 **Bem-vindo ao TT Journal!** Você ainda não possui nenhuma conta operacional. Crie sua primeira conta abaixo para desbloquear o Dashboard e começar a registrar seus trades.")
+    else:
+        st.subheader("Contas Existentes")
         for acc in accounts:
-            with st.expander(f"Conta: {acc.nome} (ID: {acc.id})", expanded=False):
-                # We use a container (or just direct widgets) instead of st.form to freely use columns and buttons
-                edit_nome = st.text_input("Nome da Conta", value=acc.nome, key=f"edit_nome_{acc.id}")
-                edit_banca = st.number_input(
-                    "Tamanho da Banca (USD)",
-                    min_value=10.0,
-                    value=float(acc.tamanho_banca_usd),
-                    step=500.0,
-                    format="%.2f",
-                    key=f"edit_banca_{acc.id}"
-                )
-                edit_risco = st.number_input(
-                    "% de Risco por Trade",
-                    min_value=0.1,
-                    max_value=100.0,
-                    value=float(acc.risco_pct),
-                    step=0.1,
-                    format="%.1f",
-                    key=f"edit_risco_{acc.id}"
-                )
-                valor_risco_calc = compute_valor_risco_usd(edit_banca, edit_risco)
-                st.info(f"O valor de R será recalculado para: **${valor_risco_calc:.2f}**")
-                
-                # CSS Customizado garantindo o background vermelho no botao de Deletar
-                st.markdown(
-                    """
-                    <style>
-                    div[data-testid="stButton"] button[kind="secondary"]:has(div:contains("Deletar Conta")) {
-                        background-color: #FF4B4B !important;
-                        color: white !important;
-                        border-color: #FF4B4B !important;
-                        font-weight: 600 !important;
-                    }
-                    div[data-testid="stButton"] button[kind="secondary"]:has(div:contains("Deletar Conta")):hover {
-                        background-color: #e03a3a !important;
-                        border-color: #e03a3a !important;
-                    }
-                    </style>
-                    """, unsafe_allow_html=True
-                )
-                
-                # Botões Lado a Lado dentro do expander (livre das restricoes de st.form)
-                col1, col2 = st.columns(2)
-                
-                with col1:
-                    if st.button(":material/sync: Atualizar Conta", key=f"btn_update_{acc.id}", use_container_width=True):
-                        save_account_config(acc.id, edit_nome, edit_banca, edit_risco)
-                        st.success(f"Conta '{edit_nome}' atualizada com sucesso!")
+            with st.expander(f"⚙️ Configurações da Conta: {acc.nome}", expanded=False):
+                with st.form(f"form_account_{acc.id}"):
+                    novo_nome = st.text_input("Nome da Conta", value=acc.nome)
+                    nova_banca = st.number_input(
+                        "Tamanho da Banca (USD)", 
+                        min_value=10.0, 
+                        value=float(acc.tamanho_banca_usd),
+                        step=500.0,
+                        format="%.2f"
+                    )
+                    novo_risco = st.number_input(
+                        "% de Risco por Trade", 
+                        min_value=0.1, 
+                        max_value=100.0, 
+                        value=float(acc.risco_pct),
+                        step=0.1,
+                        format="%.1f"
+                    )
+                    
+                    st.markdown("""
+                        <style>
+                        div[data-testid="stForm"] > div > div > div > div > div:nth-child(2) > div:nth-child(1) button {
+                            background-color: #FF4B4B !important;
+                            color: white !important;
+                            border-color: #FF4B4B !important;
+                        }
+                        div[data-testid="stForm"] > div > div > div > div > div:nth-child(2) > div:nth-child(1) button:hover {
+                            background-color: #e03a3a !important;
+                            border-color: #e03a3a !important;
+                        }
+                        div[data-testid="stForm"] > div > div > div > div > div:nth-child(2) > div:nth-child(2) button {
+                            width: 100% !important;
+                        }
+                        </style>
+                        """, unsafe_allow_html=True)
+
+                    c1, c2 = st.columns([1, 4])
+                    with c1:
+                        submitted_delete = st.form_submit_button("Excluir Conta")
+                    with c2:
+                        submitted_update = st.form_submit_button("Atualizar Conta", type="primary")
+
+                    if submitted_update:
+                        save_account_config(acc.id, novo_nome, nova_banca, novo_risco)
+                        st.success("Conta atualizada com sucesso.")
+                        time.sleep(0.5)
                         st.rerun()
                         
-                with col2:
-                    if st.button(":material/delete: Deletar Conta", key=f"btn_delete_{acc.id}", use_container_width=True):
-                        confirm_deletion(acc.id, acc.nome)
-    else:
-        st.info("Nenhuma conta encontrada.")
+                    if submitted_delete:
+                        st.session_state["conta_para_deletar"] = acc.id
+                        st.session_state["conta_nome_deletar"] = acc.nome
+                        st.rerun()
+
+    if "conta_para_deletar" in st.session_state:
+        _confirmar_delecao_dialog(st.session_state["conta_para_deletar"], st.session_state["conta_nome_deletar"])
 
     st.markdown("---")
-    st.subheader(":material/add_circle: Criar Nova Conta")
+    st.subheader("Criar Nova Conta Operacional")
     
-    with st.form("form_create_account"):
-        new_nome = st.text_input("Nome da Nova Conta", placeholder="Ex: Backpack Principal")
-        new_banca = st.number_input(
-            "Tamanho da Banca Inicial (USD)",
-            min_value=10.0,
-            value=10000.0,
-            step=500.0,
-            format="%.2f"
-        )
-        new_risco = st.number_input(
-            "% de Risco por Trade",
-            min_value=0.1,
-            max_value=100.0,
-            value=1.0,
-            step=0.1,
-            format="%.1f"
-        )
+    with st.form("form_new_account", clear_on_submit=True):
+        nome_new = st.text_input("Nome da Conta (ex: Mesa Prop 1, Conta Pessoal)")
+        banca_new = st.number_input("Tamanho da Banca Inicial (USD)", min_value=10.0, value=10000.0, step=500.0, format="%.2f")
+        risco_new = st.number_input("% de Risco Inicial por Trade", min_value=0.1, max_value=100.0, value=1.0, step=0.1, format="%.1f")
         
-        if st.form_submit_button("Criar Conta"):
-            if not new_nome.strip():
-                st.error("O nome da conta é obrigatório.")
+        submitted_new = st.form_submit_button("Criar Conta", type="primary")
+        
+        if submitted_new:
+            if not nome_new.strip():
+                st.error("Por favor, informe um nome para a conta.")
             else:
-                new_id = create_account(new_nome.strip(), new_banca, new_risco)
-                st.success(f"Conta '{new_nome}' criada com sucesso!")
-                # Optional: auto switch to new account
-                st.session_state.active_account_id = new_id
+                novo_id = create_account(nome_new.strip(), banca_new, risco_new)
+                st.session_state.active_account_id = novo_id  # Auto seleciona a nova conta
+                st.success("Conta criada com sucesso!")
+                time.sleep(0.5)
                 st.rerun()
 
+    # --- SESSÃO ADMIN: GESTÃO DE CONVITES ---
+    if user_email == ADMIN_EMAIL:
+        st.markdown("---")
+        st.subheader(":material/admin_panel_settings: Gestão de Convites (Apenas Admin)")
+        st.caption("Cadastre novos traders na plataforma informando o e-mail. Eles receberão um link seguro para definir a senha e acessar o sistema.")
+        
+        with st.form("form_invite_user", clear_on_submit=True):
+            email_convidado = st.text_input("E-mail do Novo Trader", placeholder="trader@email.com")
+            submitted_invite = st.form_submit_button("Convidar para a Plataforma", type="primary")
+            
+            if submitted_invite:
+                if "@" not in email_convidado or "." not in email_convidado:
+                    st.error("Por favor, informe um e-mail válido para o convite.")
+                else:
+                    try:
+                        criar_usuario_convite(email_convidado.strip())
+                        enviar_email_redefinicao(email_convidado.strip())
+                        st.success(f"Convite enviado com sucesso para **{email_convidado}**!")
+                        time.sleep(3)
+                        st.rerun()
+                    except Exception as e:
+                        # Em área administrativa podemos expor o erro técnico logado
+                        st.error(f"Não foi possível concluir o cadastro do usuário. Erro: {e}")
 
+@st.dialog("Confirmar Exclusão")
+def _confirmar_delecao_dialog(conta_id, conta_nome):
+    st.warning(f"Tem certeza que deseja excluir permanentemente a conta **{conta_nome}** e perder o acesso aos trades atrelados a ela?")
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("Cancelar", use_container_width=True):
+            del st.session_state["conta_para_deletar"]
+            del st.session_state["conta_nome_deletar"]
+            st.rerun()
+            
+    with col2:
+        if st.button("Sim, Excluir", type="primary", use_container_width=True):
+            if delete_account(conta_id):
+                st.success(f"Conta '{conta_nome}' excluída.")
+                if st.session_state.get("active_account_id") == conta_id:
+                    del st.session_state["active_account_id"]
+                del st.session_state["conta_para_deletar"]
+                del st.session_state["conta_nome_deletar"]
+                
+                # Cleanup global accounts cache
+                st.cache_data.clear()
+                time.sleep(0.5)
+                st.rerun()
+            else:
+                st.error("Erro ao deletar a conta.")

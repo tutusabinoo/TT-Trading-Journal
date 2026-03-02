@@ -1,3 +1,6 @@
+.env
+serviceAccountKey.json
+trades.db
 __pycache__/
 .streamlit/
 *.pyc

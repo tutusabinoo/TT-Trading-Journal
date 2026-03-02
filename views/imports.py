@@ -75,23 +75,28 @@ def show_imports() -> None:
             if not ativo:
                 st.error("O campo **Ativo** é obrigatório.")
             else:
-                session = get_db_session()
                 try:
+                    user_id = st.session_state.get('user_id')
                     active_account = get_active_account()
-                    if not active_account:
-                        st.error("Nenhuma conta ativa encontrada!")
+                    
+                    if not user_id:
+                        st.error("Usuário não autenticado.")
+                    elif not active_account:
+                        st.error("Nenhuma conta selecionada.")
                     else:
                         resultado_financeiro_liquido = pnl_bruto - taxas_fees
-                        if active_account.valor_risco_usd > 0:
-                            resultado_r_calc = resultado_financeiro_liquido / active_account.valor_risco_usd
+                        if valor_risco > 0:
+                            resultado_r_calc = resultado_financeiro_liquido / valor_risco
                         else:
                             resultado_r_calc = 0.0
                         
                         status_be = "BE" if -0.2 <= resultado_r_calc <= 0.2 else None
                         
-                        novo_trade = Trade(
+                        from database.firebase_manager import salvar_trade_firebase
+                        
+                        novo_trade = dict(
                             conta_id=active_account.id,
-                            data=trade_date,
+                            data=str(trade_date),
                             ativo=ativo,
                             tipo=tipo,
                             setup=setup if setup else None,
@@ -107,16 +112,12 @@ def show_imports() -> None:
                             taxas_fees=taxas_fees,
                             resultado_financeiro=resultado_financeiro_liquido
                         )
-                        session.add(novo_trade)
-                        session.commit()
+                        salvar_trade_firebase(user_id, novo_trade)
                         st.success(f"Trade de {ativo} guardado!")
                         time.sleep(0.5)
                         st.rerun()
                 except Exception as e:
-                    session.rollback()
                     st.error(f"Erro: {e}")
-                finally:
-                    session.close()
 
     # --- 2. SECÇÃO DE IMPORTAÇÃO CSV ---
     with tab_csv:

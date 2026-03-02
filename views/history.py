@@ -209,7 +209,7 @@ def show_history() -> None:
 
     if st.button("Salvar alterações"):
         for i, row in edited.iterrows():
-            tid = int(df_edit.iloc[i]["id"]) if pd.notna(df_edit.iloc[i]["id"]) else 0
+            tid = str(df_edit.iloc[i]["id"]) if pd.notna(df_edit.iloc[i]["id"]) else ""
             if tid:
                 erro_val = str(row.get(col_erro, "") or "").strip()
                 motivo_val = str(row.get(col_motivo, "") or "").strip()
@@ -242,11 +242,11 @@ def show_history() -> None:
     st.subheader(":material/delete: Excluir Trade")
     
     if not filtered.empty:
-        # Usar os IDs como opções reais mas formatar a visualização
-        ids_exclusao = [-1] + filtered["id"].dropna().astype(int).tolist()
+        # Firebase ids are strings. Provide "" as the empty selector logic.
+        ids_exclusao = [""] + filtered["id"].dropna().astype(str).tolist()
         
         def formatar_trade_id(t_id):
-            if t_id == -1:
+            if not t_id:
                 return "Selecione..."
             row = filtered[filtered["id"] == t_id].iloc[0]
             t_data = pd.to_datetime(row["data"]).strftime("%Y-%m-%d") if pd.notna(row["data"]) else "Data Desc."
@@ -278,7 +278,7 @@ def show_history() -> None:
             """, unsafe_allow_html=True
         )
         
-        if sel != -1 and st.button(":material/delete: Excluir", type="primary"):
+        if sel and st.button(":material/delete: Excluir", type="primary"):
             if delete_trade(sel):
                 st.success("Excluído com sucesso.")
                 time.sleep(0.5)

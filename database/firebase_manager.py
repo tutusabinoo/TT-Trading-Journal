@@ -1,0 +1,129 @@
+import firebase_admin
+from firebase_admin import credentials, firestore
+import pyrebase
+import os
+import secrets
+import streamlit as st
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# --- 1. ADMIN SDK (Para o Backend mexer no banco e gerenciar Usuários) ---
+if not firebase_admin._apps:
+    try:
+        # Tenta carregar do st.secrets (Streamlit Cloud)
+        cred_dict = dict(st.secrets["firebase_admin"])
+        cred = credentials.Certificate(cred_dict)
+    except Exception:
+        # Fallback para ambiente local (arquivo físico)
+        cred = credentials.Certificate("serviceAccountKey.json") 
+        
+    firebase_admin.initialize_app(cred)
+
+db = firestore.client()
+
+# --- 2. PYREBASE (Para o Usuário fazer Login/Cadastro) ---
+try:
+    # Tenta carregar as variáveis de ambiente normais pelo st.secrets
+    firebase_config = {
+        "apiKey": st.secrets["FIREBASE_API_KEY"],
+        "authDomain": st.secrets["FIREBASE_AUTH_DOMAIN"],
+        "projectId": st.secrets["FIREBASE_PROJECT_ID"],
+        "storageBucket": st.secrets["FIREBASE_STORAGE_BUCKET"],
+        "messagingSenderId": st.secrets["FIREBASE_SENDER_ID"],
+        "appId": st.secrets["FIREBASE_APP_ID"],
+        "databaseURL": "" 
+    }
+except Exception:
+    # Fallback para ambiente local (.env)
+    firebase_config = {
+        "apiKey": os.getenv("FIREBASE_API_KEY"),
+        "authDomain": os.getenv("FIREBASE_AUTH_DOMAIN"),
+        "projectId": os.getenv("FIREBASE_PROJECT_ID"),
+        "storageBucket": os.getenv("FIREBASE_STORAGE_BUCKET"),
+        "messagingSenderId": os.getenv("FIREBASE_SENDER_ID"),
+        "appId": os.getenv("FIREBASE_APP_ID"),
+        "databaseURL": "" 
+    }
+
+firebase = pyrebase.initialize_app(firebase_config)
+auth = firebase.auth()
+
+# --- 2.1 MÉTODOS DE ACESSO E CONVITES ---
+def criar_usuario_convite(email: str):
+    """Admin cria usuário gerando senha forte provisória sem logar via Client SDK"""
+    from firebase_admin import auth as admin_auth
+    senha_provisoria = secrets.token_urlsafe(12)
+    user_record = admin_auth.create_user(
+        email=email,
+        password=senha_provisoria
+    )
+    return user_record
+
+def enviar_email_redefinicao(email: str):
+    """Envia o e-mail oficial do Firebase para alteração de senha (forgot password)"""
+    auth.send_password_reset_email(email)
+
+# --- 3. FUNÇÕES DE APOIO CRUDS ---
+def salvar_sub_account_firebase(user_id, account_dict):
+    """Cria uma sub-conta (ex: Mesa Proprietária, Conta Pessoal) e retorna o ID."""
+    account_dict["user_id"] = user_id
+    _, doc_ref = db.collection("sub_accounts").add(account_dict)
+    return doc_ref.id
+
+def buscar_sub_accounts_firebase(user_id):
+    """Busca todas as sub-contas de um usuário e injeta o ID."""
+    accounts_ref = db.collection("sub_accounts").where("user_id", "==", user_id).stream()
+    accounts_list = []
+    for doc in accounts_ref:
+        a_dict = doc.to_dict()
+        a_dict["id"] = doc.id
+        accounts_list.append(a_dict)
+    return accounts_list
+
+def atualizar_sub_account_firebase(account_id, account_dict):
+    """Atualiza as configurações de uma sub-conta."""
+    db.collection("sub_accounts").document(account_id).update(account_dict)
+
+def deletar_sub_account_firebase(account_id):
+    """Exclui uma sub-conta."""
+    db.collection("sub_accounts").document(account_id).delete()
+
+def salvar_trade_firebase(user_id, dados_dict):
+    """Salva um novo trade vinculado ao UID do usuário e à sub_conta"""
+    dados_dict["user_id"] = user_id
+    db.collection("trades").add(dados_dict)
+
+def buscar_trades_firebase(user_id, sub_account_id=None):
+    """Busca os trades do usuário logado. Se sub_account_id for fornecido, filtra por ele."""
+    query = db.collection("trades").where("user_id", "==", user_id)
+    if sub_account_id:
+        query = query.where("conta_id", "==", sub_account_id)
+        
+    trades_ref = query.stream()
+    trades_list = []
+    for doc in trades_ref:
+        t_dict = doc.to_dict()
+        t_dict["id"] = doc.id
+        trades_list.append(t_dict)
+    return trades_list
+
+def atualizar_trade_firebase(trade_id, dados_dict):
+    """Atualiza um trade existente pelo seu ID de documento (doc.id)"""
+    db.collection("trades").document(trade_id).update(dados_dict)
+
+def deletar_trade_firebase(trade_id):
+    """Exclui um trade específico"""
+    db.collection("trades").document(trade_id).delete()
+
+def salvar_config_firebase(user_id, config_dict):
+    """Salva ou atualiza as configurações globais do usuário (Ex: Banca e Risco)"""
+    db.collection("users_config").document(user_id).set(config_dict, merge=True)
+
+def buscar_config_firebase(user_id):
+    """Busca as configurações do usuário"""
+    doc_ref = db.collection("users_config").document(user_id)
+    doc = doc_ref.get()
+    if doc.exists:
+        return doc.to_dict()
+    return None

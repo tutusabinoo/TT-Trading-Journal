@@ -97,8 +97,29 @@ def inject_dark_theme() -> None:
         unsafe_allow_html=True,
     )
 
+from database.firebase_manager import auth, buscar_config_firebase, enviar_email_redefinicao
+from logic.calculator import compute_valor_risco_usd
+import time
+
+@st.dialog("Redefinir Senha")
+def _esqueci_senha_dialog():
+    st.markdown("Insira o seu e-mail abaixo. Se houver uma conta associada, você receberá um link seguro para criar uma nova senha.")
+    email_rec = st.text_input("Seu E-mail")
+    if st.button("Enviar E-mail de Recuperação", type="primary", use_container_width=True):
+        if "@" in email_rec and "." in email_rec:
+            try:
+                enviar_email_redefinicao(email_rec)
+            except Exception:
+                # Segurança: Ocultar o erro original do Firebase para evitar enumeração de usuários
+                pass
+            st.success("Se este e-mail for válido, um link de redefinição foi enviado.")
+            time.sleep(2.5)
+            st.rerun()
+        else:
+            st.error("Digite um e-mail válido.")
+
 def tela_login() -> None:
-    """Interface de Login simplificada simulando um SaaS."""
+    """Interface de Login simulando um SaaS (Invite-Only)."""
     col1, col2, col3 = st.columns([1, 2, 1])
     
     with col2:
@@ -114,70 +135,94 @@ def tela_login() -> None:
             
             if submit:
                 if "@" in email and "." in email:
-                    st.session_state['autenticado'] = True
-                    st.rerun()
+                    try:
+                        user = auth.sign_in_with_email_and_password(email, senha)
+                        st.session_state['user_id'] = user['localId']
+                        st.session_state['user_email'] = email
+                        st.session_state['autenticado'] = True
+                        st.rerun()
+                    except Exception:
+                        # Segurança Anti-enumeração
+                        st.error("Falha no login. Verifique o e-mail ou a senha informada.")
                 else:
                     st.error("Por favor, insira um e-mail válido.")
                     
         if st.button("Esqueci a senha", type="tertiary" if hasattr(st, "button") else "secondary", use_container_width=True):
-            st.info("Funcionalidade em desenvolvimento: O link de recuperação será enviado para o e-mail informado.")
+            _esqueci_senha_dialog()
 
 
 def main() -> None:
     inject_dark_theme()
     
-    if not st.session_state.get('autenticado', False):
+    if not st.session_state.get('autenticado', False) or 'user_id' not in st.session_state:
         tela_login()
         return
 
+    # --- TOP NAVBAR ---
+    st.markdown(
+        """
+        <style>
+        /* Ajuste fino para a navbar não ocupar muito espaço vertical */
+        div[data-testid="stHorizontalBlock"] {
+            margin-bottom: -1rem;
+        }
+        /* Garantir alinhamento do popover à direita */
+        .user-menu-btn button {
+            float: right;
+            border: none !important;
+            background: transparent !important;
+        }
+        </style>
+        """, unsafe_allow_html=True
+    )
+    
+    col1, col2 = st.columns([10, 1])
+    with col2:
+        with st.popover(":material/account_circle:"):
+            st.markdown(f"<span style='color: #a0aec0; font-size: 0.85rem;'>{st.session_state.user_email}</span>", unsafe_allow_html=True)
+            st.markdown("<br>", unsafe_allow_html=True)
+            if st.button(":material/logout: Sair", type="primary", use_container_width=True):
+                st.session_state.clear()
+                st.rerun()
+    
+    st.markdown("---")
+
+    st.sidebar.markdown('<div class="sidebar-title">TT Trading Journal</div>', unsafe_allow_html=True)
+    st.sidebar.markdown("---")
+    
+    # --- Gerenciamento de Sub-Contas (Firestore) ---
     accounts = get_all_accounts()
     
-    if not accounts:
-        st.warning("Nenhuma conta encontrada. Crie uma conta inicial na aba 'Gerenciar Contas'.")
-        show_accounts()
-        return
-
-    # Handle Active Account
-    active_account = get_active_account()
-    active_idx = next((i for i, acc in enumerate(accounts) if acc.id == active_account.id), 0)
-
-    # Lógica de limpeza: Se houver trades órfãos, eles são atribuídos à conta agora selecionada
-    from modules.database_manager import engine
-    from sqlalchemy import text
-    try:
-        with engine.begin() as conn:
-            conn.execute(
-                text("UPDATE trades SET conta_id = :conta_idx WHERE conta_id IS NULL OR conta_id = 0"),
-                {"conta_idx": active_account.id}
-            )
-    except Exception:
-        pass
-    
-    st.sidebar.markdown('<div class="sidebar-title">TT Trading Journal</div>', unsafe_allow_html=True)
-    st.sidebar.markdown('### :material/account_balance_wallet: Selecionar Conta Ativa')
-    
-    # Função para garantir rerun 100% nativo imediato na troca do selectbox
-    def account_changed():
-        selected = st.session_state.sidebar_global_account_selector
-        for a in st.session_state._all_accounts_cache:
-            if a.nome == selected:
-                st.session_state.active_account_id = a.id
-                break
+    if accounts:
+        active_account = get_active_account()
+        active_idx = next((i for i, acc in enumerate(accounts) if acc.id == active_account.id), 0)
+        
+        st.sidebar.markdown('### :material/account_balance_wallet: Selecionar Conta Ativa')
+        
+        def account_changed():
+            selected = st.session_state.sidebar_global_account_selector
+            for a in st.session_state._all_accounts_cache:
+                if a.nome == selected:
+                    st.session_state.active_account_id = a.id
+                    break
+                    
+        st.session_state._all_accounts_cache = accounts
+        
+        st.sidebar.selectbox(
+            label="Sempre filtre por esta conta:",
+            options=[acc.nome for acc in accounts],
+            index=active_idx,
+            key="sidebar_global_account_selector",
+            label_visibility="collapsed",
+            on_change=account_changed
+        )
                 
-    st.session_state._all_accounts_cache = accounts
-    
-    st.sidebar.selectbox(
-        label="Sempre filtre por esta conta:",
-        options=[acc.nome for acc in accounts],
-        index=active_idx,
-        key="sidebar_global_account_selector",
-        label_visibility="collapsed",
-        on_change=account_changed
-    )
-            
-    curr_acc = get_active_account()
-    st.sidebar.caption(f"1R = ${curr_acc.valor_risco_usd:.2f} | Risco: {curr_acc.risco_pct}%")
-    st.sidebar.markdown("---")
+        curr_acc = get_active_account()
+        st.sidebar.caption(f"1R = ${curr_acc.valor_risco_usd:.2f} | Risco: {curr_acc.risco_pct}%")
+        st.sidebar.markdown("---")
+    else:
+        st.sidebar.warning("Nenhuma conta operacional.")
+        st.sidebar.markdown("---")
     
     # Navigation
     if "current_page" not in st.session_state:
@@ -200,27 +245,24 @@ def main() -> None:
     st.sidebar.markdown("---")
     st.sidebar.markdown("### :material/settings: OPERAÇÕES")
     if st.sidebar.button(":material/add_circle: Lançar Trade", use_container_width=True): st.session_state.current_page = "Lançar Trade"
-    if st.sidebar.button(":material/manage_accounts: Gerenciar Contas", use_container_width=True): st.session_state.current_page = "Gerenciar Contas"
-
-    st.sidebar.markdown("<br><br><br>", unsafe_allow_html=True)
-    if st.sidebar.button(":material/logout: Sair da Conta", type="primary", use_container_width=True):
-        st.session_state['autenticado'] = False
-        st.rerun()
+    if st.sidebar.button(":material/manage_accounts: Configurações", use_container_width=True): st.session_state.current_page = "Gerenciar Contas"
 
     page = st.session_state.current_page
 
-    # Passing active_account implicitly via session state database_manager OR explicitly if modified views later.
-    if page == "Visão Geral":
-        show_dashboard()
-    elif page == "Lançar Trade":
-        show_imports()
-    elif page == "Histórico":
-        show_history()
-    elif page == "Educacional":
-        from views.educational import show_educational
-        show_educational()
+    if not accounts and page in ["Visão Geral", "Lançar Trade", "Histórico"]:
+        st.info("Você ainda não possui uma conta operacional. Vá em Configurações para criar a sua primeira.")
     else:
-        show_accounts()
+        if page == "Visão Geral":
+            show_dashboard()
+        elif page == "Lançar Trade":
+            show_imports()
+        elif page == "Histórico":
+            show_history()
+        elif page == "Educacional":
+            from views.educational import show_educational
+            show_educational()
+        else:
+            show_accounts()
 
 if __name__ == "__main__":
     main()

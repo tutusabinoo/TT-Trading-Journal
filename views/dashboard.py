@@ -513,7 +513,7 @@ def render_rr_metrics(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: flo
             unsafe_allow_html=True,
         )
 
-def mark_acao_concluida(trade_id: int, checked: bool) -> None:
+def mark_acao_concluida(trade_id: str, checked: bool) -> None:
     """Atualiza o DB instantaneamente quando o checkbox for modificado."""
     status = 1 if checked else 0
     update_trade(trade_id, acao_concluida=status)
@@ -535,10 +535,23 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
             erros_counts = df_err["erro_comum"].value_counts().reset_index()
             erros_counts.columns = ["Erro", "Contagem"]
             fig_err = px.pie(
-                erros_counts, names="Erro", values="Contagem", title="Erros Comuns", hole=0.4
+                erros_counts, names="Erro", values="Contagem", title="Erros Comuns", hole=0.5,
+                color_discrete_sequence=['#60B4FF', '#8884D8', '#82CA9D', '#FFBB28']
             )
-            fig_err.update_traces(textposition='inside', textinfo='percent+label')
-            fig_err.update_layout(template="plotly_dark", margin=dict(l=10, r=10, t=30, b=10))
+            fig_err.update_traces(
+                textposition='outside', 
+                textinfo='label+percent',
+                textfont=dict(color="#E2E8F0", family="sans-serif"),
+                marker=dict(line=dict(color='#0E1117', width=2)),
+                hovertemplate='Categoria: %{label} | Total: %{value} trades | (%{percent:.1%})<extra></extra>'
+            )
+            fig_err.update_layout(
+                template="plotly_dark", 
+                margin=dict(l=20, r=20, t=40, b=20),
+                showlegend=False,
+                paper_bgcolor='rgba(0,0,0,0)',
+                plot_bgcolor='rgba(0,0,0,0)'
+            )
             st.plotly_chart(fig_err, use_container_width=True)
         else:
             st.info("Nenhum erro comum registrado.")
@@ -550,10 +563,23 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
             stops_counts = df_stop["motivo_stop"].value_counts().reset_index()
             stops_counts.columns = ["Motivo", "Contagem"]
             fig_stop = px.pie(
-                stops_counts, names="Motivo", values="Contagem", title="Motivos de Stop", hole=0.4
+                stops_counts, names="Motivo", values="Contagem", title="Motivos de Stop", hole=0.5,
+                color_discrete_sequence=['#60B4FF', '#8884D8', '#82CA9D', '#FFBB28']
             )
-            fig_stop.update_traces(textposition='inside', textinfo='percent+label')
-            fig_stop.update_layout(template="plotly_dark", margin=dict(l=10, r=10, t=30, b=10))
+            fig_stop.update_traces(
+                textposition='outside', 
+                textinfo='label+percent',
+                textfont=dict(color="#E2E8F0", family="sans-serif"),
+                marker=dict(line=dict(color='#0E1117', width=2)),
+                hovertemplate='Categoria: %{label} | Total: %{value} trades | (%{percent:.1%})<extra></extra>'
+            )
+            fig_stop.update_layout(
+                template="plotly_dark", 
+                margin=dict(l=20, r=20, t=40, b=20),
+                showlegend=False,
+                paper_bgcolor='rgba(0,0,0,0)',
+                plot_bgcolor='rgba(0,0,0,0)'
+            )
             st.plotly_chart(fig_stop, use_container_width=True)
         else:
             st.info("Nenhum motivo de stop registrado.")
@@ -584,7 +610,7 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
     else:
         st.caption("Marque as ações concluídas abaixo. Isso reflete seu progresso de melhoria contínua.")
         for _, row in df_pendente.iterrows():
-            tid = int(row.get("id", 0)) if pd.notna(row.get("id")) else 0
+            tid = str(row.get("id", "")) if pd.notna(row.get("id")) else ""
             if not tid: 
                 continue
                 
