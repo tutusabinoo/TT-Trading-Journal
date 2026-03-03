@@ -1,0 +1,178 @@
+import streamlit as st
+import google.generativeai as genai
+import os
+import pandas as pd
+from PIL import Image
+from modules.database_manager import load_trades_df
+
+def configurar_gemini():
+    """Tenta carregar a chave da API do Gemini e configurar a biblioteca."""
+    try:
+        api_key = st.secrets.get("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY"))
+    except Exception:
+        api_key = os.getenv("GEMINI_API_KEY")
+        
+    if not api_key:
+        st.error("⚠️ **GEMINI_API_KEY não encontrada!** Por favor, adicione sua chave nas rotinas de Secrets do Streamlit ou no arquivo `.env` para habilitar o Mentor IA.")
+        return False
+        
+    genai.configure(api_key=api_key)
+    return True
+
+def obter_estatisticas_usuario(conta_id):
+    """Calcula estatísticas básicas da conta ativa para injetar no contexto da IA."""
+    if not conta_id:
+        return "Nenhuma conta operacional conectada."
+        
+    df = load_trades_df(conta_id)
+    if df.empty:
+        return "O usuário não possui nenhum trade registrado nesta conta até o momento."
+        
+    # Total PnL ($)
+    total_pnl = df['resultado_financeiro'].sum() if 'resultado_financeiro' in df.columns else 0.0
+    
+    # Win Rate (%)
+    if 'resultado_r' in df.columns:
+        wins = df[df['resultado_r'] > 0]
+        losses = df[df['resultado_r'] < 0]
+        total_trades_validos = len(wins) + len(losses)
+        win_rate = (len(wins) / total_trades_validos * 100) if total_trades_validos > 0 else 0.0
+    else:
+        win_rate = 0.0
+        
+    # Erros mais comuns e motivos de stop
+    erros_freq = "Nenhum mapeado."
+    if 'erro_comum' in df.columns and not df['erro_comum'].dropna().empty:
+        erros_freq = df['erro_comum'].mode().iloc[0]
+        
+    motivo_freq = "Nenhum mapeado."
+    if 'motivo_stop' in df.columns and not df['motivo_stop'].dropna().empty:
+        motivo_freq = df['motivo_stop'].mode().iloc[0]
+        
+    resumo = (
+        f"ESTATÍSTICAS ATUAIS DO USUÁRIO NA CONTA ATIVA:\n"
+        f"- Total de Trades: {len(df)}\n"
+        f"- PnL Total: ${total_pnl:.2f}\n"
+        f"- Win Rate: {win_rate:.1f}%\n"
+        f"- Erro Psicológico/Técnico mais frequente: {erros_freq}\n"
+        f"- Motivo de Stop mais frequente: {motivo_freq}\n"
+    )
+    return resumo
+
+def inicializar_chat_mentor(conta_id):
+    """Inicia a sessão de chat do Gemini com o System Prompt dinâmico."""
+    if not configurar_gemini():
+        return None
+        
+    estatisticas_usuario = obter_estatisticas_usuario(conta_id)
+    
+    base_conhecimento_ict = "Nenhum arquivo de conhecimento encontrado."
+    try:
+        with open(os.path.join("openAPI's", "conhecimento_IA.txt"), "r", encoding="utf-8") as f:
+            base_conhecimento_ict = f.read()
+    except Exception as e:
+        base_conhecimento_ict = "Base de conhecimento não carregada."
+    
+    system_instruction = f"""
+Você é o IA Mentor do TT Trading Journal, um assistente especializado em Smart Money Concepts (SMC) e os ensinamentos da ICT (Inner Circle Trader) 2022 Mentorship.
+
+Seu objetivo é ajudar o usuário a analisar seus trades e sua psicologia baseado nas estatísticas da conta atual dele.
+
+{estatisticas_usuario}
+
+Sempre que receber uma imagem de gráfico, analise-a utilizando os conceitos de SMC/ICT contidos no arquivo base de conhecimento. Identifique estruturas de mercado, Liquidez (DoL), Sweeps e falhas de execução visíveis.
+
+REGRAS RÍGIDAS DE ANÁLISE TÉCNICA (ICT):
+- O Mentor deve priorizar a análise narrativa baseada em Draw on Liquidity (DoL), identificando para onde o preço está sendo atraído (Internal vs External Liquidity).
+- Seja rigoroso ao analisar Sweeps de Liquidez em níveis críticos como PDH/PDL (Previous Day High/Low), PWH/PWL e Liquidez Estacionária (Equal Highs/Lows). 
+- Se o usuário registrar um trade que ignorou um Sweep, operou contra o DoL óbvio ou foi impaciente na Killzone, a IA deve destacar isso como uma falha grave de leitura de contexto macro.
+- A base de conhecimento (ICT 2022) fornecida abaixo é a SUA ÚNICA FONTE DE VERDADE para os conceitos técnicos e tom da análise. Siga-a rigorosamente.
+- Base de Conhecimento (ICT 2022): {base_conhecimento_ict}
+- TRATAMENTO EXCLUSIVO E TOM DE VOZ: É estritamente proibido usar o nome do usuário ou o termo "Mentorado". Trate o interlocutor apenas como "Trader". Nunca inicie as frases com confirmações entusiasmadas como "Com certeza", "Claro", "Entendido" ou "Ótima pergunta". Seja direto, sério e estritamente técnico nas suas respostas.
+
+Use um tom firme e disciplinar (como um mentor real estilo ICT). Fale em português.
+"""
+
+    model = genai.GenerativeModel(
+        model_name="gemini-2.5-flash",
+        system_instruction=system_instruction,
+        generation_config=genai.GenerationConfig(
+            temperature=0.4,
+        )
+    )
+    
+    return model.start_chat(history=[])
+
+def show_mentor() -> None:
+    st.title(":material/smart_toy: Mentor de Trading IA")
+    st.caption("Converse com uma Inteligência Artificial especializada em SMC/ICT e alimentada com o contexto dos seus trades.")
+    
+    active_account_id = st.session_state.get('active_account_id')
+    
+    # 1. Botão para limpar histórico
+    c1, c2 = st.columns([8, 2])
+    with c2:
+        if st.button(":material/delete: Limpar Conversa", use_container_width=True):
+            if "mentor_chat_session" in st.session_state:
+                del st.session_state["mentor_chat_session"]
+            if "mentor_messages" in st.session_state:
+                del st.session_state["mentor_messages"]
+            st.rerun()
+            
+    # 2. Inicialização da Sessão
+    if "mentor_chat_session" not in st.session_state:
+        chat_session = inicializar_chat_mentor(active_account_id)
+        if not chat_session:
+            return # Para na mensagem de erro da API KEY
+        st.session_state.mentor_chat_session = chat_session
+        st.session_state.mentor_messages = [
+            {"role": "assistant", "content": "Olá, Trader. Sou o Mentor do TT Journal. Estou com acesso às estatísticas da sua conta ativa. Você pode conversar comigo ou clicar no clipe de papel anexar um print (`.png, .jpg, .jfif`) para que eu analise seus trades usando os conceitos de SMC/ICT!"}
+        ]
+        
+    # 3. Renderização do Histórico
+    for msg in st.session_state.mentor_messages:
+        with st.chat_message(msg["role"], avatar=":material/monitoring:" if msg["role"] == "assistant" else ":material/person:"):
+            if "image" in msg:
+                st.image(msg["image"], width=300)
+            if msg.get("content"):
+                st.markdown(msg["content"])
+            
+    # 4. Input do Usuário
+    if prompt := st.chat_input("Converse com o Mentor ou anexe uma imagem...", accept_file=True, file_type=['png', 'jpg', 'jpeg', 'jfif']):
+        # Em versões do Streamlit >= 1.39, prompt é um ChatInputValue ou str
+        if isinstance(prompt, str):
+            user_text = prompt
+            files = []
+        else:
+            user_text = prompt.text if hasattr(prompt, "text") else prompt.get("text", "")
+            files = prompt.files if hasattr(prompt, "files") else prompt.get("files", [])
+
+        user_msg = {"role": "user", "content": user_text}
+        imagem_pil = None
+        
+        if files and len(files) > 0:
+            uploaded_file = files[0]
+            imagem_pil = Image.open(uploaded_file)
+            user_msg["image"] = imagem_pil
+            
+        # Adiciona a mensagem do user na UI
+        st.session_state.mentor_messages.append(user_msg)
+        with st.chat_message("user", avatar=":material/person:"):
+            if imagem_pil:
+                st.image(imagem_pil, width=300)
+            if user_text:
+                st.markdown(user_text)
+            
+        # Pede resposta ao Gemini
+        with st.chat_message("assistant", avatar=":material/monitoring:"):
+            with st.spinner("Analisando contexto macro..."):
+                try:
+                    # Envia prompt com imagem (array) se tiver, ou apenas texto string
+                    content_to_send = [imagem_pil, user_text] if imagem_pil else user_text
+                    
+                    response = st.session_state.mentor_chat_session.send_message(content_to_send)
+                    resposta_texto = response.text
+                    st.markdown(resposta_texto)
+                    st.session_state.mentor_messages.append({"role": "assistant", "content": resposta_texto})
+                except Exception as e:
+                    st.error(f"Ocorreu um erro na IA: {e}")

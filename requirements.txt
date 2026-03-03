@@ -1,8 +1,9 @@
-streamlit==1.54.0
-pandas==2.3.3
-plotly==6.5.2
-fpdf2==2.8.6
+streamlit>=1.30.0
+pandas>=2.0.0
+plotly>=5.0.0
+fpdf2>=2.7.0
 python-dotenv
-firebase-admin
+firebase-admin>=6.0.0
 pyrebase4
 google-cloud-firestore
+google-generativeai
