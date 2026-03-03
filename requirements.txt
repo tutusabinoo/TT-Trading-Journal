@@ -7,3 +7,5 @@ firebase-admin>=6.0.0
 pyrebase4
 google-cloud-firestore
 google-generativeai
+SQLAlchemy==2.0.46
+
