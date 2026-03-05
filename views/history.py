@@ -6,7 +6,7 @@ import time
 from fpdf import FPDF
 
 from database.models import Trade
-from modules.database_manager import get_active_account, get_config, get_valor_risco_usd, save_account_config, create_account, get_all_accounts, load_trades_df, update_trade, delete_trade, _import_csv_to_db, get_db_session
+from modules.database_manager import get_active_account, get_config, get_valor_risco_usd, save_account_config, create_account, get_all_accounts, load_trades_df, update_trade, delete_trade, _import_csv_to_db, get_db_session, get_user_rules
 from sqlalchemy import select
 from modules.logic_utils import _parse_csv_trades, _fetch_backpack_fills
 from logic.calculator import compute_valor_risco_usd, get_accumulated_series, calculate_win_rate, calculate_expectancy, calculate_profit_factor, get_daily_pnl, calculate_max_drawdown
@@ -40,6 +40,7 @@ def generate_history_pdf(df: pd.DataFrame) -> bytes:
     valid_cols = [c for c in cols_order if c[0] in df.columns]
     
     pdf = HistoryPDF(orientation="L", unit="mm", format="A4")
+    pdf.set_margins(10, 10, 10)
     pdf.set_auto_page_break(auto=True, margin=20)
     pdf.add_page()
     
@@ -194,11 +195,13 @@ def show_history() -> None:
         col_img: st.column_config.TextColumn("Link Imagem", width="medium"),
         "Resultado ($)": st.column_config.NumberColumn("Resultado ($)", format="$%.2f", disabled=True),
         "Resultado (RR)": st.column_config.ProgressColumn("Resultado (RR)", format="%.2f R", min_value=-2.0, max_value=10.0),
-        "Ação": st.column_config.TextColumn("Ação", disabled=True, width="medium")
+        "Ação": st.column_config.TextColumn("Ação", disabled=True, width="medium"),
+        "id": None
     }
 
-    df_editor_input = df_edit.drop("id", axis=1)
+    df_editor_input = df_edit.copy()
 
+    # Data editor setup
     edited = st.data_editor(
         df_editor_input,
         column_config=column_config,
@@ -208,36 +211,48 @@ def show_history() -> None:
     )
 
     if st.button("Salvar alterações"):
-        for i, row in edited.iterrows():
-            tid = str(df_edit.iloc[i]["id"]) if pd.notna(df_edit.iloc[i]["id"]) else ""
-            if tid:
-                erro_val = str(row.get(col_erro, "") or "").strip()
-                motivo_val = str(row.get(col_motivo, "") or "").strip()
-                
-                acao_val = None
-                if erro_val == "Erro de disciplina" or motivo_val == "Erro de disciplina":
-                    acao_val = "30 flexões/ABS no próximo treino"
-                elif erro_val == "Erro técnico/de leitura" or motivo_val == "Erro técnico/de leitura":
-                    acao_val = "Reestudar o print do momento do trade"
-                elif motivo_val == "Stop de jogo" or erro_val == "Stop de jogo":
-                    acao_val = "OK"
-                
-                update_trade(
-                    tid,
-                    setup=row.get(col_setup) or None,
-                    erro_comum=erro_val or None,
-                    motivo_stop=motivo_val or None,
-                    licao_do_dia=str(row.get(col_licao, "") or "").strip() or None,
-                    imagem_url=str(row.get(col_img, "") or "").strip() or None,
-                    acao=acao_val
-                )
+        has_changes = False
         if "history_editor" in st.session_state:
+            edits = st.session_state["history_editor"].get("edited_rows", {})
+            if edits:
+                has_changes = True
+                for idx_str, changes in edits.items():
+                    idx = int(idx_str)
+                    row = edited.iloc[idx]
+                    tid = str(row.get("id", ""))
+                    
+                    if tid and tid.strip() and tid.lower() != "nan":
+                        erro_val = str(row.get(col_erro, "") or "").strip()
+                        motivo_val = str(row.get(col_motivo, "") or "").strip()
+                        
+                        regras_acao_dinamicas = get_user_rules()
+                        
+                        acao_val = None
+                        if motivo_val in regras_acao_dinamicas and motivo_val:
+                            acao_val = regras_acao_dinamicas[motivo_val]
+                        
+                        # Se motivo for limpo da tela, a ação também some
+                        if not motivo_val:
+                            acao_val = None
+                            
+                        update_trade(
+                            tid,
+                            setup=row.get(col_setup) or None,
+                            erro_comum=erro_val or None,
+                            motivo_stop=motivo_val or None,
+                            licao_do_dia=str(row.get(col_licao, "") or "").strip() or None,
+                            imagem_url=str(row.get(col_img, "") or "").strip() or None,
+                            acao=acao_val
+                        )
+
+        if has_changes:
             del st.session_state["history_editor"]
-            
-        st.cache_data.clear()
-        st.success("Alterações salvas no Banco de Dados.")
-        time.sleep(0.5)
-        st.rerun()
+            st.cache_data.clear()
+            st.success("Alterações salvas no Banco de Dados.")
+            time.sleep(0.5)
+            st.rerun()
+        else:
+            st.info("Nenhuma modificação foi detectada.")
 
     st.subheader(":material/delete: Excluir Trade")
     

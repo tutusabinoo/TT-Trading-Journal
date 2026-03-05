@@ -18,26 +18,26 @@ def format_currency(value: float) -> str:
     return f"${value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 def generate_overview_pdf(df: pd.DataFrame, df_raw: pd.DataFrame, use_r: bool, valor_risco: float, is_monthly: bool, saldo_inicial: float, nome_mes: str) -> bytes:
-    """Gera PDF de Visão Geral com métricas de performance numéricas e tabelas."""
+    """Gera PDF de Visão Geral corrigindo erro de espaço horizontal."""
     pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_margins(15, 15, 15) # Margens explícitas para evitar erros de cálculo
     pdf.add_page()
-    pdf.set_font("helvetica", "B", 16)
     
-    # Cabeçalho
+    # --- Cabeçalho ---
+    pdf.set_font("helvetica", "B", 16)
     pdf.cell(0, 10, f"Relatorio de Performance - {nome_mes}", 0, 1, "C")
     pdf.set_font("helvetica", "", 10)
-    pdf.cell(0, 10, f"Gerado em: {datetime.now().strftime('%d/%m/%Y %H:%M')}", 0, 1, "R")
+    pdf.cell(0, 8, f"Gerado em: {datetime.now().strftime('%d/%m/%Y %H:%M')}", 0, 1, "R")
     pdf.ln(5)
 
     if df.empty:
         pdf.cell(0, 10, "Nenhum trade registrado no periodo.", 0, 1, "C")
         return bytes(pdf.output())
 
-    # Calculo Metricas Gerais
+    # --- Metricas ---
     total_trades = len(df)
     soma_r = df["resultado_r"].sum()
     lucro_total = soma_r * valor_risco
-    
     win_rate = calculate_win_rate(df, use_r, valor_risco)
     exp = calculate_expectancy(df, use_r, valor_risco)
     pf = calculate_profit_factor(df, use_r, valor_risco)
@@ -56,131 +56,108 @@ def generate_overview_pdf(df: pd.DataFrame, df_raw: pd.DataFrame, use_r: bool, v
     pdf.cell(0, 10, "Resumo de Metricas", 0, 1, "L")
     pdf.set_font("helvetica", "", 11)
     
-    # Quadro de métricas (6 linhas agora)
-    pdf.cell(60, 8, "Total de Trades:", 0, 0)
-    pdf.cell(50, 8, str(total_trades), 0, 1)
-    pdf.cell(60, 8, "Lucro/Prejuizo:", 0, 0)
-    pdf.cell(50, 8, val_tot, 0, 1)
-    pdf.cell(60, 8, "Win Rate:", 0, 0)
-    pdf.cell(50, 8, val_wr, 0, 1)
-    pdf.cell(60, 8, "Expectativa:", 0, 0)
-    pdf.cell(50, 8, val_exp, 0, 1)
-    pdf.cell(60, 8, "Profit Factor:", 0, 0)
-    pdf.cell(50, 8, val_pf, 0, 1)
-    pdf.cell(60, 8, "Crescimento da Banca:", 0, 0)
-    pdf.cell(50, 8, crescimento_str, 0, 1)
+    metricas = [
+        ("Total de Trades:", str(total_trades)),
+        ("Lucro/Prejuizo:", val_tot),
+        ("Win Rate:", val_wr),
+        ("Expectativa:", val_exp),
+        ("Profit Factor:", val_pf),
+        ("Crescimento da Banca:", crescimento_str)
+    ]
+    
+    for label, value in metricas:
+        pdf.cell(60, 8, label, 0, 0)
+        pdf.cell(50, 8, value, 0, 1)
     pdf.ln(5)
 
-    # Analise de Erros
+    # --- Tabelas de Erros e Stops (Largura Fixa 180mm total) ---
+    col_label_w = 100
+    col_val_w = 30
+    
     pdf.set_font("helvetica", "B", 12)
-    pdf.cell(0, 10, "Analise de Erros (Mistakes) - Frequencia", 0, 1, "L")
+    pdf.cell(0, 10, "Analise de Erros", 0, 1, "L")
     
-    # Erros comuns
-    df_err = df[df["erro_comum"].notna()]
-    df_err = df_err[df_err["erro_comum"].astype(str).str.strip() != ""]
-    
+    # Erros Comuns
     pdf.set_font("helvetica", "B", 10)
-    pdf.cell(80, 8, "Erro Comum", 1, 0, "C")
-    pdf.cell(30, 8, "Ocorrencias", 1, 1, "C")
-    
+    pdf.cell(col_label_w, 8, "Erro Comum", 1, 0, "C")
+    pdf.cell(col_val_w, 8, "Freq.", 1, 1, "C")
     pdf.set_font("helvetica", "", 10)
+    
+    df_err = df[df["erro_comum"].notna() & (df["erro_comum"].astype(str).str.strip() != "")]
     if not df_err.empty:
-        err_counts = df_err["erro_comum"].value_counts().reset_index()
+        err_counts = df_err["erro_comum"].value_counts().head(5).reset_index()
         for _, row in err_counts.iterrows():
-            pdf.cell(80, 8, str(row["erro_comum"])[:35], 1, 0, "C")
-            pdf.cell(30, 8, str(row["count"]), 1, 1, "C")
+            pdf.cell(col_label_w, 8, str(row["erro_comum"])[:50], 1, 0, "L")
+            pdf.cell(col_val_w, 8, str(row["count"]), 1, 1, "C")
     else:
-        pdf.cell(110, 8, "Nenhum erro registrado.", 1, 1, "C")
+        pdf.cell(col_label_w + col_val_w, 8, "Nenhum erro registrado", 1, 1, "C")
     pdf.ln(5)
-    
+
     # Motivos de Stop
-    df_stop = df[df["motivo_stop"].notna()]
-    df_stop = df_stop[df_stop["motivo_stop"].astype(str).str.strip() != ""]
+    pdf.set_font("helvetica", "B", 12)
+    pdf.cell(0, 10, "Analise de Motivos de Stop", 0, 1, "L")
     
     pdf.set_font("helvetica", "B", 10)
-    pdf.cell(80, 8, "Motivo de Stop", 1, 0, "C")
-    pdf.cell(30, 8, "Ocorrencias", 1, 1, "C")
-    
+    pdf.cell(col_label_w, 8, "Motivo", 1, 0, "C")
+    pdf.cell(col_val_w, 8, "Freq.", 1, 1, "C")
     pdf.set_font("helvetica", "", 10)
+    
+    df_stop = df[df["motivo_stop"].notna() & (df["motivo_stop"].astype(str).str.strip() != "")]
     if not df_stop.empty:
-        stop_counts = df_stop["motivo_stop"].value_counts().reset_index()
+        stop_counts = df_stop["motivo_stop"].value_counts().head(5).reset_index()
         for _, row in stop_counts.iterrows():
-            pdf.cell(80, 8, str(row["motivo_stop"])[:35], 1, 0, "C")
-            pdf.cell(30, 8, str(row["count"]), 1, 1, "C")
+            pdf.cell(col_label_w, 8, str(row["motivo_stop"])[:50], 1, 0, "L")
+            pdf.cell(col_val_w, 8, str(row["count"]), 1, 1, "C")
     else:
-        pdf.cell(110, 8, "Nenhum motivo registrado.", 1, 1, "C")
-    pdf.ln(10)
+        pdf.cell(col_label_w + col_val_w, 8, "Nenhum motivo de stop registrado", 1, 1, "C")
+    pdf.ln(5)
 
-    # Acoes Pendentes Globais
+    # --- Ações Pendentes (Blindagem contra KeyError) ---
     pdf.set_font("helvetica", "B", 12)
-    pdf.cell(0, 10, "Acoes Pendentes (Globais)", 0, 1, "L")
+    pdf.cell(0, 10, "Acoes Pendentes Corretivas", 0, 1, "L")
+    pdf.set_font("helvetica", "", 9)
     
-    df_panel = df_raw.copy()
-    if 'acao_concluida' not in df_panel.columns:
-        df_panel['acao_concluida'] = 0
+    # Criamos uma cópia para não mexer no DF original e garantimos as colunas
+    df_pdf_pendente = df_raw.copy()
+    
+    if 'acao_concluida' not in df_pdf_pendente.columns:
+        df_pdf_pendente['acao_concluida'] = 0 # Cria a coluna se não existir
+    
+    if 'acao' not in df_pdf_pendente.columns:
+        df_pdf_pendente['acao'] = "" # Cria a coluna se não existir
+
+    # Agora o filtro está seguro contra KeyError
+    df_filtrado = df_pdf_pendente[
+        (df_pdf_pendente["acao"].fillna("") != "") & 
+        (df_pdf_pendente["acao"].fillna("") != "OK") & 
+        (df_pdf_pendente["acao_concluida"].fillna(0).astype(int) == 0)
+    ].sort_values("data", ascending=False).head(8)
+
+    if df_filtrado.empty:
+        pdf.cell(0, 8, "Nenhuma pendencia ativa.", 0, 1, "L")
     else:
-        df_panel['acao_concluida'] = df_panel['acao_concluida'].fillna(0).astype(int)
-    if 'acao' not in df_panel.columns:
-        df_panel['acao'] = None
-    df_panel["Ação"] = df_panel["acao"].fillna("")
-    
-    df_pendente = df_panel[
-        (df_panel["Ação"] != "") &
-        (df_panel["Ação"] != "OK") &
-        (df_panel["acao_concluida"] == 0)
-    ].sort_values("data", ascending=False)
-    
-    pdf.set_font("helvetica", "", 10)
-    if df_pendente.empty:
-        pdf.cell(0, 8, "Todas as pendencias estao resolvidas!", 0, 1, "L")
-    else:
-        for _, row in df_pendente.iterrows():
-            ativo = str(row.get("ativo", ""))[:15]
-            data_raw = row.get("data")
-            d_val = pd.to_datetime(data_raw).strftime("%d/%m/%Y") if pd.notna(data_raw) else "Data N/A"
-            acao_txt = str(row.get("Ação", ""))[:80]
-            # MultiCell breaks lines automatically
-            pdf.multi_cell(0, 6, f"[{d_val}] {ativo}: {acao_txt}", border=1)
-            
-    pdf.ln(10)
+        for _, row in df_filtrado.iterrows():
+            data_str = pd.to_datetime(row['data']).strftime("%d/%m") if pd.notna(row['data']) else "??"
+            txt = f"[{data_str}] {row.get('ativo', 'Trade')}: {row['acao']}"
+            pdf.multi_cell(180, 6, txt, border=1, align="L")
+            pdf.ln(1)
 
-    # Tabela de Ativos
+    # --- Performance por Ativo (Adicionado para completar o PDF) ---
+    pdf.ln(5)
     pdf.set_font("helvetica", "B", 12)
-    pdf.cell(0, 10, "Performance por Ativo", 0, 1, "L")
-
-    # Tabela de Dias da Semana
-    pdf.set_font("helvetica", "B", 12)
-    pdf.cell(0, 10, "Performance por Dia da Semana", 0, 1, "L")
-    
-    df_dias = df.copy()
-    df_dias["data_dt"] = pd.to_datetime(df_dias["data"])
-    df_dias["dia_sem"] = df_dias["data_dt"].dt.day_name().map({
-        "Monday": "Segunda", "Tuesday": "Terca", "Wednesday": "Quarta",
-        "Thursday": "Quinta", "Friday": "Sexta", "Saturday": "Sabado", "Sunday": "Domingo"
-    })
-    
-    df_agrup_dias = df_dias.groupby("dia_sem")["resultado_r"].sum().reset_index()
-    if not use_r:
-        df_agrup_dias["resultado_usd"] = df_agrup_dias["resultado_r"] * valor_risco
-        
+    pdf.cell(0, 10, "Top 5 Ativos (PnL)", 0, 1, "L")
     pdf.set_font("helvetica", "B", 10)
-    pdf.cell(80, 8, "Dia da Semana", 1, 0, "C")
-    pdf.cell(50, 8, "PnL (R)" if use_r else "PnL (USD)", 1, 1, "C")
-    
+    pdf.cell(80, 8, "Ativo", 1, 0, "C")
+    pdf.cell(50, 8, "Resultado", 1, 1, "C")
     pdf.set_font("helvetica", "", 10)
-    ordem_dias = {"Segunda":1, "Terca":2, "Quarta":3, "Quinta":4, "Sexta":5, "Sabado":6, "Domingo":7}
-    df_agrup_dias["ordenacao"] = df_agrup_dias["dia_sem"].map(ordem_dias)
     
-    for _, row in df_agrup_dias.sort_values(by="ordenacao").iterrows():
-        dia = str(row["dia_sem"])
-        pnl_val = row["resultado_r"] if use_r else row["resultado_usd"]
-        pnl_str = f"{pnl_val:.2f} R" if use_r else format_currency(pnl_val)
-        
-        pdf.cell(80, 8, dia, 1, 0, "C")
-        pdf.cell(50, 8, pnl_str, 1, 1, "C")
-        
-    return bytes(pdf.output())
+    df_ativos = df.groupby("ativo")["resultado_r"].sum().sort_values(ascending=False).head(5).reset_index()
+    for _, row in df_ativos.iterrows():
+        val = f"{row['resultado_r']:.2f} R" if use_r else format_currency(row['resultado_r'] * valor_risco)
+        pdf.cell(80, 8, str(row["ativo"]), 1, 0, "L")
+        pdf.cell(50, 8, val, 1, 1, "C")
 
+    return bytes(pdf.output())
 def render_summary_cards(
     df: pd.DataFrame, use_r: bool = True, valor_risco_usd: float | None = None
 ) -> None:
@@ -525,9 +502,7 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
         
     st.subheader(":material/insights: Análise Detalhada (Todo o Período)")
     
-    c1, c2 = st.columns(2)
-    
-    with c1:
+    with st.container():
         # Coerção forte para string para evitar que vazios ou 'None' passem no filtro
         df_err = df[df["erro_comum"].notna()]
         df_err = df_err[df_err["erro_comum"].astype(str).str.strip() != ""]
@@ -548,6 +523,7 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
             fig_err.update_layout(
                 template="plotly_dark", 
                 margin=dict(l=20, r=20, t=40, b=20),
+                height=450,
                 showlegend=False,
                 paper_bgcolor='rgba(0,0,0,0)',
                 plot_bgcolor='rgba(0,0,0,0)'
@@ -556,7 +532,7 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
         else:
             st.info("Nenhum erro comum registrado.")
                 
-    with c2:
+    with st.container():
         df_stop = df[df["motivo_stop"].notna()]
         df_stop = df_stop[df_stop["motivo_stop"].astype(str).str.strip() != ""]
         if not df_stop.empty:
@@ -576,6 +552,7 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
             fig_stop.update_layout(
                 template="plotly_dark", 
                 margin=dict(l=20, r=20, t=40, b=20),
+                height=450,
                 showlegend=False,
                 paper_bgcolor='rgba(0,0,0,0)',
                 plot_bgcolor='rgba(0,0,0,0)'

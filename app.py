@@ -234,7 +234,7 @@ def main() -> None:
     
     st.sidebar.markdown("---")
     st.sidebar.markdown("### :material/school: EDUCACIONAL")
-    if st.sidebar.button(":material/smart_toy: IA Mentor", use_container_width=True): 
+    if st.sidebar.button(":material/smart_toy: Mentor de Trading IA", use_container_width=True): 
         st.session_state.current_page = "Mentor"
     if st.sidebar.button(":material/fact_check: Checklist para Entradas", use_container_width=True):
         st.session_state.current_page = "Educacional"
@@ -243,6 +243,10 @@ def main() -> None:
     if st.sidebar.button(":material/menu_book: Biblioteca", use_container_width=True):
         st.session_state.current_page = "Educacional"
         st.session_state.edu_tab = "Biblioteca"
+        
+    if st.sidebar.button(":material/calendar_month: Calendário Macro", use_container_width=True):
+        st.session_state.current_page = "Educacional"
+        st.session_state.edu_tab = "Calendário"
 
     st.sidebar.markdown("---")
     st.sidebar.markdown("### :material/settings: OPERAÇÕES")

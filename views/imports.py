@@ -5,7 +5,7 @@ from datetime import date, datetime
 from fpdf import FPDF
 
 from database.models import Trade
-from modules.database_manager import get_active_account, get_config, get_valor_risco_usd, save_account_config, create_account, get_all_accounts, load_trades_df, update_trade, delete_trade, _import_csv_to_db, get_db_session
+from modules.database_manager import get_active_account, get_config, get_valor_risco_usd, save_account_config, create_account, get_all_accounts, load_trades_df, update_trade, delete_trade, _import_csv_to_db, get_db_session, get_user_rules
 from sqlalchemy import select
 from modules.logic_utils import _parse_csv_trades, _fetch_backpack_fills
 from logic.calculator import compute_valor_risco_usd, get_accumulated_series, calculate_win_rate, calculate_expectancy, calculate_profit_factor, get_daily_pnl, calculate_max_drawdown
@@ -94,6 +94,12 @@ def show_imports() -> None:
                         
                         from database.firebase_manager import salvar_trade_firebase
                         
+                        regra_acoes_dinamicas = get_user_rules()
+                        
+                        acao_resolvida = None
+                        if motivo_stop in regra_acoes_dinamicas and motivo_stop:
+                            acao_resolvida = regra_acoes_dinamicas[motivo_stop]
+                        
                         novo_trade = dict(
                             conta_id=active_account.id,
                             data=str(trade_date),
@@ -107,6 +113,7 @@ def show_imports() -> None:
                             erro_comum=erro_comum if erro_comum.strip() else None,
                             licao_do_dia=licao_do_dia.strip() if licao_do_dia else None,
                             imagem_url=imagem_url.strip() if imagem_url else None,
+                            acao=acao_resolvida,
                             importado_csv=0,
                             pnl_bruto=pnl_bruto,
                             taxas_fees=taxas_fees,

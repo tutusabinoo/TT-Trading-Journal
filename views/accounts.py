@@ -1,7 +1,8 @@
 import streamlit as st
 import time
-from modules.database_manager import get_all_accounts, create_account, save_account_config, delete_account
+from modules.database_manager import get_all_accounts, create_account, save_account_config, delete_account, save_user_rules, get_user_rules
 from database.firebase_manager import criar_usuario_convite, enviar_email_redefinicao
+from views.history import MOTIVOS_STOP
 
 # Defina aqui o e-mail oficial do dono/admin do sistema
 ADMIN_EMAIL = "arthursabino08@gmail.com"
@@ -99,6 +100,29 @@ def show_accounts() -> None:
                 st.success("Conta criada com sucesso!")
                 time.sleep(0.5)
                 st.rerun()
+
+    st.markdown("---")
+    st.subheader(":material/settings: Personalização de Ações Corretivas")
+    st.caption("Defina quais penitências ou ações automáticas o sistema deve sugerir quando você tomar stop por um Motivo Específico.")
+    
+    regras_atuais = get_user_rules()
+    motivos_validos = [m for m in MOTIVOS_STOP if m.strip()]
+    
+    with st.form("form_action_rules", clear_on_submit=False):
+        novas_regras = {}
+        for motivo in motivos_validos:
+            valor_padrao = regras_atuais.get(motivo, "")
+            novas_regras[motivo] = st.text_input(f"Ação para '{motivo}'", value=valor_padrao)
+            
+        submitted_rules = st.form_submit_button("Salvar Regras Automáticas", type="primary")
+        
+        if submitted_rules:
+            if save_user_rules(novas_regras):
+                st.success("Regras personalizadas salvas com sucesso!")
+                time.sleep(0.5)
+                st.rerun()
+            else:
+                st.error("Erro ao salvar regras no banco de dados.")
 
     # --- SESSÃO ADMIN: GESTÃO DE CONVITES ---
     if user_email == ADMIN_EMAIL:

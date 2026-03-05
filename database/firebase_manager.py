@@ -5,6 +5,7 @@ import os
 import secrets
 import streamlit as st
 from dotenv import load_dotenv
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 load_dotenv()
 
@@ -73,7 +74,7 @@ def salvar_sub_account_firebase(user_id, account_dict):
 
 def buscar_sub_accounts_firebase(user_id):
     """Busca todas as sub-contas de um usuário e injeta o ID."""
-    accounts_ref = db.collection("sub_accounts").where("user_id", "==", user_id).stream()
+    accounts_ref = db.collection("sub_accounts").where(filter=FieldFilter("user_id", "==", user_id)).stream()
     accounts_list = []
     for doc in accounts_ref:
         a_dict = doc.to_dict()
@@ -96,9 +97,9 @@ def salvar_trade_firebase(user_id, dados_dict):
 
 def buscar_trades_firebase(user_id, sub_account_id=None):
     """Busca os trades do usuário logado. Se sub_account_id for fornecido, filtra por ele."""
-    query = db.collection("trades").where("user_id", "==", user_id)
+    query = db.collection("trades").where(filter=FieldFilter("user_id", "==", user_id))
     if sub_account_id:
-        query = query.where("conta_id", "==", sub_account_id)
+        query = query.where(filter=FieldFilter("conta_id", "==", sub_account_id))
         
     trades_ref = query.stream()
     trades_list = []
@@ -127,3 +128,15 @@ def buscar_config_firebase(user_id):
     if doc.exists:
         return doc.to_dict()
     return None
+
+def salvar_config_regras_firebase(user_id, configuracoes_dict):
+    """Salva as regras dinâmicas de ação atreladas aos motivos de stop."""
+    db.collection("configuracoes_usuario").document(user_id).set(configuracoes_dict, merge=True)
+
+def buscar_config_regras_firebase(user_id):
+    """Busca as regras dinâmicas do usuário."""
+    doc_ref = db.collection("configuracoes_usuario").document(user_id)
+    doc = doc_ref.get()
+    if doc.exists:
+        return doc.to_dict()
+    return {}

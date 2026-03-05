@@ -9,7 +9,9 @@ from database.firebase_manager import (
     salvar_sub_account_firebase,
     buscar_sub_accounts_firebase,
     atualizar_sub_account_firebase,
-    deletar_sub_account_firebase
+    deletar_sub_account_firebase,
+    salvar_config_regras_firebase,
+    buscar_config_regras_firebase
 )
 from logic.calculator import compute_valor_risco_usd
 
@@ -51,15 +53,45 @@ def save_account_config(account_id: str, nome: str, tamanho_banca_usd: float, ri
 
 def delete_account(account_id: str) -> bool:
     try:
-        # Excluir também todos os trades associados no frontend/backend não é mandatório 
-        # se as queries usarem filtros exatos, mas se o usuário deleta a conta, 
-        # teoricamente deveríamos deletar os trades. Firestore ñ tem DELETE CASCADE, 
-        # então as queries de trades apenas não achariam mais a conta ativa.
         deletar_sub_account_firebase(account_id)
         return True
     except Exception as e:
         print(f"Erro ao deletar conta {account_id}: {e}")
         return False
+
+def save_user_rules(regras_dict: dict) -> bool:
+    user_id = st.session_state.get('user_id')
+    if not user_id: return False
+    try:
+        salvar_config_regras_firebase(user_id, regras_dict)
+        return True
+    except Exception as e:
+        print(f"Erro ao salvar regras: {e}")
+        return False
+
+def get_user_rules() -> dict:
+    default_rules = {
+        "Stop de jogo": "OK",
+        "Erro técnico/de leitura": "Reestudar o print do momento do trade",
+        "Erro de disciplina": "30 flexões/ABS no próximo treino"
+    }
+    user_id = st.session_state.get('user_id')
+    if not user_id:
+        return default_rules
+    try:
+        user_defined = buscar_config_regras_firebase(user_id)
+        if not user_defined:
+            return default_rules
+        
+        # Merge de defaults com os customizados do usuário (pra casos que faltam chaves)
+        merged = default_rules.copy()
+        for k, v in user_defined.items():
+            if v and str(v).strip():
+                merged[k] = v
+        return merged
+    except Exception as e:
+        print(f"Erro ao buscar regras: {e}")
+        return default_rules
 
 def get_active_account() -> SubAccountWrapper | None:
     accounts = get_all_accounts()
