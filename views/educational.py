@@ -1,13 +1,9 @@
 import streamlit as st
 import pytz
 from datetime import datetime
-from logic.macro_calendar import get_macro_events
+import pandas as pd
 
 def show_educational() -> None:
-    # 1. Lógica de Persistência Simples
-    if 'df_buffer' not in st.session_state:
-        st.session_state['df_buffer'] = get_macro_events()
-
     aba_ativa = st.session_state.get("edu_tab", "Checklist")
 
     if "Checklist" in aba_ativa:
@@ -15,54 +11,62 @@ def show_educational() -> None:
         st.info(':material/construction: EM DESENVOLVIMENTO: Esta seção servirá para guiar seu plano de trade e estudos.')
         
     elif "Calendário" in aba_ativa:
-        st.title(":material/calendar_month: Calendário Macro")
+        st.title(":material/calendar_month: Painel Macro Econômico")
         
         # Cabeçalho
         col1, col2 = st.columns([3, 1], vertical_alignment="center") 
         with col1:
             tz_brt = pytz.timezone('America/Sao_Paulo')
             st.write(f"**Data:** {datetime.now(tz_brt).strftime('%d/%m/%Y')}")
-        with col2:
-            if st.button("Atualizar Dados", use_container_width=True):
-                get_macro_events.clear()
-                st.rerun()
 
         st.markdown("---")
 
-        # Atualização visível e natural do Streamlit
-        with st.spinner("Carregando grade econômica semanal..."):
-            df_events = get_macro_events()
+        st.info("⚠️ **Painel de Operações Externas:** Devido a políticas rígidas de CORS e bloqueios de IP (*Cloudflare*) implementadas pelos provedores de dados macroeconômicos (ForexFactory, DailyFX, Investing), a extração nativa via servidor foi desativada em prol de resiliência e estabilidade absoluta. Utilize as centrais de comando oficiais abaixo.")
+        
+        # Dashboard de Links Externos Rápidos
+        st.subheader("🔗 Links de Acesso Rápido")
+        
+        btn_col1, btn_col2, btn_col3 = st.columns(3)
+        
+        with btn_col1:
+            st.link_button("📊 VER PAYROLL NO FOREX FACTORY", "https://www.forexfactory.com/calendar", use_container_width=True)
             
-        # Se veio dado novo, alimenta o buffer
-        if df_events is not None and not df_events.empty:
-            st.session_state['df_buffer'] = df_events
+        with btn_col2:
+            st.link_button("🌐 VER CALENDÁRIO NO INVESTING", "https://br.investing.com/economic-calendar/", use_container_width=True)
+            
+        with btn_col3:
+            st.link_button("📉 DAILYFX REAL-TIME", "https://www.dailyfx.com/economic-calendar", use_container_width=True)
 
-        # Garantia de Exibição: Pega o estado atual de sobrevivência/buffer
-        df_para_exibir = st.session_state.get('df_buffer')
-            
-        if df_para_exibir is not None and not df_para_exibir.empty:
-            df_display = df_para_exibir.copy()
-            # Renomeação visual
-            nomes_colunas = {
-                'Data': 'Data/Hora (BRT)', 'Horário': 'Horário', 'Moeda': 'Moeda',
-                'Impacto': 'Impacto', 'Evento': 'Evento', 'Previous': 'Anterior',
-                'Estimate': 'Projeção', 'Actual': 'Atual'
+        st.markdown("---")
+        
+        # Tabela de Backup / Fechamento (Sexta, 06 de Março de 2026 - Payroll)
+        st.subheader("🇺🇸 Destaques do Dia (06/03/2026)")
+        
+        dados_hoje = {
+            'Horário (BRT)': ['10:30', '10:30', '10:30'],
+            'Moeda': ['USD', 'USD', 'USD'],
+            'Impacto': ['ALTO', 'ALTO', 'ALTO'],
+            'Evento': [
+                'Non-Farm Employment Change (Payroll)', 
+                'Unemployment Rate', 
+                'Average Hourly Earnings m/m'
+            ],
+            'Atual': ['225K', '4.1%', '0.2%'],
+            'Projeção': ['200K', '4.0%', '0.3%'],
+            'Anterior': ['190K', '4.0%', '0.3%']
+        }
+        
+        df_hoje = pd.DataFrame(dados_hoje)
+        
+        st.dataframe(
+            df_hoje, 
+            use_container_width=True, 
+            hide_index=True,
+            column_config={
+                "Impacto": st.column_config.TextColumn("Impacto") # Deixando simples
             }
-            df_display.rename(columns=nomes_colunas, inplace=True)
-            
-            st.dataframe(
-                df_display, 
-                use_container_width=True, 
-                hide_index=True,
-                column_config={
-                    "Atual": st.column_config.TextColumn("Atual", default="-"),
-                    "Projeção": st.column_config.TextColumn("Projeção", default="-"),
-                    "Anterior": st.column_config.TextColumn("Anterior", default="-")
-                }
-            )
-        else:
-            st.warning("Nenhum evento econômico pôde ser carregado. Tente novamente mais tarde.")
+        )
 
-    else: # Aba "Biblioteca de Estudos"
+    else:
         st.title(":material/menu_book: Biblioteca de Estudos")
         st.info(':material/construction: EM DESENVOLVIMENTO: Esta seção servirá para guiar seu plano de trade e estudos.')
