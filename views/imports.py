@@ -101,7 +101,6 @@ def show_imports() -> None:
                             setup=setup if setup else None,
                             resultado_r=resultado_r_calc,
                             status_be=status_be,
-                            playbook_score=playbook_score if playbook_score > 0 else None,
                             motivo_stop=motivo_stop if motivo_stop.strip() else None,
                             erro_comum=erro_comum if erro_comum.strip() else None,
                             licao_do_dia=licao_do_dia.strip() if licao_do_dia else None,

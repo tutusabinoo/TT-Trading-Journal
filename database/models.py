@@ -28,7 +28,6 @@ class Trade(Base):
     tipo = Column(String(10), nullable=False) # Long/Short
     setup = Column(String(100), nullable=True, index=True)
     resultado_r = Column(Float, nullable=False)
-    playbook_score = Column(Integer, nullable=True)
     mfe_r = Column(Float, nullable=True)
     mae_r = Column(Float, nullable=True)
     status_be = Column(String(10), nullable=True) # "BE" ou None
