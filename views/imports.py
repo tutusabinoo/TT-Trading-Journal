@@ -57,13 +57,6 @@ def show_imports() -> None:
                 motivo_stop = st.selectbox("Motivo do Stop", options=[""] + MOTIVOS_STOP)
             with col8:
                 erro_comum = st.selectbox("Erro Comum", options=[""] + ERROS_COMUNS)
-            with col9:
-                playbook_score = st.selectbox(
-                    "Fidelidade ao Plano",
-                    options=[0, 1, 2, 3, 4, 5],
-                    format_func=lambda x: "Sem nota" if x == 0 else "★" * x
-                )
-                
             licao_do_dia = st.text_area("Lição / Observação do Trade")
             imagem_url = st.text_input("Link da imagem/print (opcional)")
 
