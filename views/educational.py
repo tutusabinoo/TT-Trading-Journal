@@ -21,51 +21,39 @@ def show_educational() -> None:
 
         st.markdown("---")
 
-        st.info("⚠️ **Painel de Operações Externas:** Devido a políticas rígidas de CORS e bloqueios de IP (*Cloudflare*) implementadas pelos provedores de dados macroeconômicos (ForexFactory, DailyFX, Investing), a extração nativa via servidor foi desativada em prol de resiliência e estabilidade absoluta. Utilize as centrais de comando oficiais abaixo.")
+        st.info("⚠️ **Central de Links Externos:** Devido a restrições de segurança dos provedores em servidores de nuvem, utilize os links abaixo para dados em tempo real com precisão de milissegundos.")
         
-        # Dashboard de Links Externos Rápidos
-        st.subheader("🔗 Links de Acesso Rápido")
-        
-        btn_col1, btn_col2, btn_col3 = st.columns(3)
+        btn_col1, btn_col2 = st.columns(2)
         
         with btn_col1:
             st.link_button("📊 VER PAYROLL NO FOREX FACTORY", "https://www.forexfactory.com/calendar", use_container_width=True)
             
         with btn_col2:
             st.link_button("🌐 VER CALENDÁRIO NO INVESTING", "https://br.investing.com/economic-calendar/", use_container_width=True)
-            
-        with btn_col3:
-            st.link_button("📉 DAILYFX REAL-TIME", "https://www.dailyfx.com/economic-calendar", use_container_width=True)
 
         st.markdown("---")
         
-        # Tabela de Backup / Fechamento (Sexta, 06 de Março de 2026 - Payroll)
-        st.subheader("🇺🇸 Destaques do Dia (06/03/2026)")
+        st.subheader("🇺🇸 Destaques da Semana (02/03 a 06/03)")
         
-        dados_hoje = {
-            'Horário (BRT)': ['10:30', '10:30', '10:30'],
-            'Moeda': ['USD', 'USD', 'USD'],
-            'Impacto': ['ALTO', 'ALTO', 'ALTO'],
+        dados_semana = {
+            'Data': ['03/03 (Ter)', '04/03 (Qua)', '05/03 (Qui)', '06/03 (Sex)', '06/03 (Sex)'],
+            'Horário (BRT)': ['12:00', '10:15', '10:30', '10:30', '10:30'],
+            'Moeda': ['USD', 'USD', 'USD', 'USD', 'USD'],
             'Evento': [
+                'ISM Services PMI',
+                'ADP Non-Farm Employment Change',
+                'Unemployment Claims',
                 'Non-Farm Employment Change (Payroll)', 
-                'Unemployment Rate', 
-                'Average Hourly Earnings m/m'
+                'Unemployment Rate'
             ],
-            'Atual': ['225K', '4.1%', '0.2%'],
-            'Projeção': ['200K', '4.0%', '0.3%'],
-            'Anterior': ['190K', '4.0%', '0.3%']
+            'Atual': ['51.4', '152K', '215K', '225K', '4.1%'],
+            'Projeção': ['52.3', '166K', '220K', '200K', '4.0%'],
+            'Anterior': ['55.2', '124K', '215K', '190K', '4.0%']
         }
         
-        df_hoje = pd.DataFrame(dados_hoje)
+        df_semana = pd.DataFrame(dados_semana)
         
-        st.dataframe(
-            df_hoje, 
-            use_container_width=True, 
-            hide_index=True,
-            column_config={
-                "Impacto": st.column_config.TextColumn("Impacto") # Deixando simples
-            }
-        )
+        st.table(df_semana)
 
     else:
         st.title(":material/menu_book: Biblioteca de Estudos")
