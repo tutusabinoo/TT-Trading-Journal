@@ -20,7 +20,7 @@ def show_educational() -> None:
         with tab_detalhado:
             with st.expander(":material/troubleshoot: 1 - CONTEXTO (SEM ISSO NÃO OPERA)", expanded=True):
                 st.write("**Estrutura clara no HTF (TFs analíticos)**")
-                st.checkbox("Há uma tendência definia? (HH/HL ou LH/LL)?", key="chk_chk_1")
+                st.checkbox("Há uma tendência definida? (HH/HL ou LH/LL)?", key="chk_chk_1")
                 st.checkbox("Ou range bem definido?", key="chk_chk_2")
                 st.error("Não tem contexto? NÃO OPERA!", icon=":material/block:")
                 

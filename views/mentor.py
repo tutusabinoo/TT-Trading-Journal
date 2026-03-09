@@ -2,8 +2,13 @@ import streamlit as st
 import google.generativeai as genai
 import os
 import pandas as pd
+import PyPDF2
+import io
 from PIL import Image
-from modules.database_manager import load_trades_df
+from modules.database_manager import (
+    load_trades_df, verificar_cota_ia, consumir_cota_ia,
+    save_mentor_message, get_mentor_history, clear_mentor_history
+)
 
 def configurar_gemini():
     """Tenta carregar a chave da API do Gemini e configurar a biblioteca."""
@@ -87,6 +92,7 @@ REGRAS RÍGIDAS DE ANÁLISE TÉCNICA (ICT):
 - Seja rigoroso ao analisar Sweeps de Liquidez em níveis críticos como PDH/PDL (Previous Day High/Low), PWH/PWL e Liquidez Estacionária (Equal Highs/Lows). 
 - Se o usuário registrar um trade que ignorou um Sweep, operou contra o DoL óbvio ou foi impaciente na Killzone, a IA deve destacar isso como uma falha grave de leitura de contexto macro.
 - A base de conhecimento (ICT 2022) fornecida abaixo é a SUA ÚNICA FONTE DE VERDADE para os conceitos técnicos e tom da análise. Siga-a rigorosamente.
+- LIMITAÇÃO DE COTA: O Trader possui um limite diário estrito de uso desta IA. Seja extremamente objetivo, direto ao ponto e não prolongue suas respostas desnecessariamente. Poupe as "fichas" do Trader.
 - Base de Conhecimento (ICT 2022): {base_conhecimento_ict}
 - TRATAMENTO EXCLUSIVO E TOM DE VOZ: É estritamente proibido usar o nome do usuário ou o termo "Mentorado". Trate o interlocutor apenas como "Trader". Nunca inicie as frases com confirmações entusiasmadas como "Com certeza", "Claro", "Entendido" ou "Ótima pergunta". Seja direto, sério e estritamente técnico nas suas respostas.
 
@@ -101,18 +107,35 @@ Use um tom firme e disciplinar (como um mentor real estilo ICT). Fale em portugu
         )
     )
     
-    return model.start_chat(history=[])
+    # Mantém apenas as últimas 5 mensagens
+    historico_formatado = []
+    if "mentor_messages" in st.session_state:
+        ultimas_mensagens = st.session_state.mentor_messages[-5:]
+        for msg in ultimas_mensagens:
+            role = "model" if msg["role"] == "assistant" else "user"
+            texto = msg.get("content", "")
+            historico_formatado.append({"role": role, "parts": [texto]})
+            
+    return model.start_chat(history=historico_formatado)
 
 def show_mentor() -> None:
     st.title(":material/smart_toy: Mentor de Trading IA")
     st.caption("Converse com uma Inteligência Artificial especializada em SMC/ICT e alimentada com o contexto dos seus trades.")
     
     active_account_id = st.session_state.get('active_account_id')
+    user_id = st.session_state.get('user_id')
+    
+    # 0. Header da Cota
+    uso_atual = verificar_cota_ia(user_id) if user_id else 0
+    LIMITE_COTA = 10
+    saldo = max(0, LIMITE_COTA - uso_atual)
+    st.markdown(f"**Fichas disponíveis: {saldo}/{LIMITE_COTA} | Próximo reset: 00:00 UTC.**")
     
     # 1. Botão para limpar histórico
     c1, c2 = st.columns([8, 2])
     with c2:
         if st.button(":material/delete: Limpar Conversa", use_container_width=True):
+            clear_mentor_history()
             if "mentor_chat_session" in st.session_state:
                 del st.session_state["mentor_chat_session"]
             if "mentor_messages" in st.session_state:
@@ -124,10 +147,23 @@ def show_mentor() -> None:
         chat_session = inicializar_chat_mentor(active_account_id)
         if not chat_session:
             return # Para na mensagem de erro da API KEY
+            
         st.session_state.mentor_chat_session = chat_session
-        st.session_state.mentor_messages = [
-            {"role": "assistant", "content": "Olá, Trader. Sou o Mentor do TT Journal. Estou com acesso às estatísticas da sua conta ativa. Você pode conversar comigo ou clicar no clipe de papel anexar um print (`.png, .jpg, .jfif`) para que eu analise seus trades usando os conceitos de SMC/ICT!"}
-        ]
+        
+        # Recupera histórico do banco
+        historico_db = get_mentor_history()
+        
+        if historico_db:
+            st.session_state.mentor_messages = []
+            for msg_db in historico_db:
+                msg = {"role": msg_db["role"], "content": msg_db["content"]}
+                if msg_db.get("has_image"):
+                    msg["content"] = f"[Imagem Anexada]\n\n{msg['content']}"
+                st.session_state.mentor_messages.append(msg)
+        else:
+            st.session_state.mentor_messages = [
+                {"role": "assistant", "content": "Olá, Trader. Sou o Mentor do TT Journal. Estou com acesso às estatísticas da sua conta ativa. Você pode conversar comigo ou clicar no clipe de papel anexar um print (`.png, .jpg, .jfif`) para que eu analise seus trades usando os conceitos de SMC/ICT!"}
+            ]
         
     # 3. Renderização do Histórico
     for msg in st.session_state.mentor_messages:
@@ -138,7 +174,12 @@ def show_mentor() -> None:
                 st.markdown(msg["content"])
             
     # 4. Input do Usuário
-    if prompt := st.chat_input("Converse com o Mentor ou anexe uma imagem...", accept_file=True, file_type=['png', 'jpg', 'jpeg', 'jfif']):
+    if saldo > 0:
+        prompt = st.chat_input("Converse com o Mentor ou anexe uma imagem / PDF...", accept_file=True, file_type=['png', 'jpg', 'jpeg', 'jfif', 'pdf'])
+    else:
+        prompt = st.chat_input("Cota diária atingida (0/10)", disabled=True)
+        
+    if prompt:
         # Em versões do Streamlit >= 1.39, prompt é um ChatInputValue ou str
         if isinstance(prompt, str):
             user_text = prompt
@@ -149,14 +190,38 @@ def show_mentor() -> None:
 
         user_msg = {"role": "user", "content": user_text}
         imagem_pil = None
+        texto_extraido_pdf = None
         
         if files and len(files) > 0:
             uploaded_file = files[0]
-            imagem_pil = Image.open(uploaded_file)
-            user_msg["image"] = imagem_pil
+            if uploaded_file.name.lower().endswith('.pdf'):
+                # Extrai texto do PDF
+                try:
+                    pdf_reader = PyPDF2.PdfReader(io.BytesIO(uploaded_file.getvalue()))
+                    extracted_text = ""
+                    for page in pdf_reader.pages:
+                        extracted_text += page.extract_text() + "\n"
+                    
+                    texto_extraido_pdf = f"\n\n[Conteúdo extraído do PDF: {uploaded_file.name}]\n{extracted_text}"
+                    user_msg["content"] = user_text + f"\n\n**:material/description: Arquivo: {uploaded_file.name}**"
+                except Exception as e:
+                    st.error(f"Erro ao ler PDF: {e}")
+                custo_creditos = 3
+            else:
+                imagem_pil = Image.open(uploaded_file)
+                user_msg["image"] = imagem_pil
+                custo_creditos = 3
+        else:
+            custo_creditos = 1
             
-        # Adiciona a mensagem do user na UI
+        if saldo < custo_creditos:
+            st.warning(f"Você precisa de {custo_creditos} fichas para esta ação, mas possui apenas {saldo}. Remova o anexo ou aguarde o reset.")
+            st.stop()
+            
+        # Adiciona a mensagem do user na UI e Banco
         st.session_state.mentor_messages.append(user_msg)
+        save_mentor_message(role="user", content=user_msg.get("content", ""), has_image=bool(imagem_pil))
+        
         with st.chat_message("user", avatar=":material/person:"):
             if imagem_pil:
                 st.image(imagem_pil, width=300)
@@ -165,14 +230,20 @@ def show_mentor() -> None:
             
         # Pede resposta ao Gemini
         with st.chat_message("assistant", avatar=":material/monitoring:"):
-            with st.spinner("Analisando contexto macro..."):
+            with st.spinner("Analisando contexto macro e base ICT..."):
                 try:
-                    # Envia prompt com imagem (array) se tiver, ou apenas texto string
-                    content_to_send = [imagem_pil, user_text] if imagem_pil else user_text
+                    # Envia prompt com imagem (array) se tiver, ou o texto string + PDF text
+                    raw_text_to_send = user_msg["content"] if not texto_extraido_pdf else user_text + texto_extraido_pdf
+                    content_to_send = [imagem_pil, raw_text_to_send] if imagem_pil else raw_text_to_send
                     
                     response = st.session_state.mentor_chat_session.send_message(content_to_send)
                     resposta_texto = response.text
                     st.markdown(resposta_texto)
                     st.session_state.mentor_messages.append({"role": "assistant", "content": resposta_texto})
+                    save_mentor_message(role="assistant", content=resposta_texto, has_image=False)
+                    
+                    if user_id:
+                        consumir_cota_ia(user_id, custo_creditos)
+                    st.rerun()
                 except Exception as e:
                     st.error(f"Ocorreu um erro na IA: {e}")

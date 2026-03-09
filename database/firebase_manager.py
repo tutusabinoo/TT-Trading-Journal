@@ -140,3 +140,76 @@ def buscar_config_regras_firebase(user_id):
     if doc.exists:
         return doc.to_dict()
     return {}
+
+def verificar_cota_ia(user_id):
+    """
+    Retorna a cota utilizada de IA e a data do último reset.
+    Se a data do último reset for anterior a hoje (UTC), reseta e retorna 0.
+    """
+    from datetime import datetime, timezone
+    hoje_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    doc_ref = db.collection("users_config").document(user_id)
+    doc = doc_ref.get()
+    
+    if doc.exists:
+        dados = doc.to_dict()
+        last_reset = dados.get("ia_last_reset_date")
+        usage_count = dados.get("ia_usage_count", 0)
+        
+        if last_reset != hoje_utc:
+            # Reseta a cota diária se for um novo dia
+            doc_ref.set({"ia_last_reset_date": hoje_utc, "ia_usage_count": 0}, merge=True)
+            return 0
+        return usage_count
+    else:
+        # Se não existe config ainda
+        doc_ref.set({"ia_last_reset_date": hoje_utc, "ia_usage_count": 0}, merge=True)
+        return 0
+
+def consumir_cota_ia(user_id, creditos=1):
+    """
+    Incrementa a quantidade de créditos usados hoje.
+    """
+    doc_ref = db.collection("users_config").document(user_id)
+    doc_ref.set({"ia_usage_count": firestore.Increment(creditos)}, merge=True)
+
+# --- 4. FUNÇÕES DE HISTÓRICO DO MENTOR IA ---
+def salvar_mensagem_mentor_firebase(user_id, role, content, has_image=False):
+    """Salva uma mensagem do chat do Mentor IA para o usuário."""
+    from datetime import datetime, timezone
+    dados = {
+        "user_id": user_id,
+        "role": role,
+        "content": content,
+        "has_image": has_image,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    db.collection("mentor_chat_history").add(dados)
+
+def buscar_historico_mentor_firebase(user_id):
+    """Busca as mensagens do chat, ordenadas pelo timestamp."""
+    query = db.collection("mentor_chat_history").where(filter=FieldFilter("user_id", "==", user_id)).order_by("timestamp")
+    mensagens_ref = query.stream()
+    
+    mensagens = []
+    for doc in mensagens_ref:
+        mensagens.append(doc.to_dict())
+    return mensagens
+
+def deletar_historico_mentor_firebase(user_id):
+    """Apaga todas as mensagens do histórico do usuário logado."""
+    query = db.collection("mentor_chat_history").where(filter=FieldFilter("user_id", "==", user_id)).stream()
+    batch = db.batch()
+    
+    count = 0
+    for doc in query:
+        batch.delete(doc.reference)
+        count += 1
+        # Commit in parts se for muito grande
+        if count % 500 == 0:
+            batch.commit()
+            batch = db.batch()
+            
+    if count % 500 != 0 or count == 0:
+        batch.commit()

@@ -11,7 +11,12 @@ from database.firebase_manager import (
     atualizar_sub_account_firebase,
     deletar_sub_account_firebase,
     salvar_config_regras_firebase,
-    buscar_config_regras_firebase
+    buscar_config_regras_firebase,
+    verificar_cota_ia,
+    consumir_cota_ia,
+    salvar_mensagem_mentor_firebase,
+    buscar_historico_mentor_firebase,
+    deletar_historico_mentor_firebase
 )
 from logic.calculator import compute_valor_risco_usd
 
@@ -211,6 +216,40 @@ def _import_csv_to_db(trades_rows: list[dict], valor_risco: float, conta_id: str
             
     return inseridos, falhas, duplicados
 
+# --- WRAPPERS MENTOR IA ---
+
+def save_mentor_message(role: str, content: str, has_image: bool = False) -> bool:
+    user_id = st.session_state.get('user_id')
+    if not user_id:
+        return False
+    try:
+        salvar_mensagem_mentor_firebase(user_id, role, content, has_image)
+        return True
+    except Exception as e:
+        print(f"Erro ao salvar mensagem do Mentor: {e}")
+        return False
+
+def get_mentor_history() -> list:
+    user_id = st.session_state.get('user_id')
+    if not user_id:
+        return []
+    try:
+        return buscar_historico_mentor_firebase(user_id)
+    except Exception as e:
+        print(f"Erro ao buscar histórico do Mentor: {e}")
+        return []
+
+def clear_mentor_history() -> bool:
+    user_id = st.session_state.get('user_id')
+    if not user_id:
+        return False
+    try:
+        deletar_historico_mentor_firebase(user_id)
+        return True
+    except Exception as e:
+        print(f"Erro ao apagar histórico do Mentor: {e}")
+        return False
+
 class DummySession:
     def add(self, *args, **kwargs): pass
     def commit(self, *args, **kwargs): pass
@@ -220,3 +259,4 @@ class DummySession:
     
 def get_db_session():
     return DummySession()
+
