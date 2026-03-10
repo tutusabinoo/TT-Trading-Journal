@@ -12,7 +12,20 @@ from modules.logic_utils import _parse_csv_trades, _fetch_backpack_fills
 from logic.calculator import compute_valor_risco_usd, get_accumulated_series, calculate_win_rate, calculate_expectancy, calculate_profit_factor, get_daily_pnl, calculate_max_drawdown
 
 MOTIVOS_STOP = ["", "Stop de jogo", "Erro técnico/de leitura", "Erro de disciplina"]
-ERROS_COMUNS = ["", "Sufocar o Trade (BE cedo demais)", "Alvo Encurtado (Sair antes do 3:1)", "Ignorar o BTC (Contexto Macro contra)", "FOMO (Forçar setup só pelo RR alto)", "Entrar antes do Sweep (Ignorar liquidez, PDH/L)", "Operar no Ruído (Feriado/Fim de Semana)", "Overtrading (Não respeitar limite de stops)", "Revenge Trading (Vingança)", "Micro-Gerenciamento (CHoCH forçado em LTF)"]
+ERROS_COMUNS = [
+    "", 
+    "Sufocar o Trade (BE cedo demais)", 
+    "Alvo Encurtado (Sair antes do 3:1)", 
+    "Ignorar Contexto Macro (Contra HTF)", 
+    "FOMO (Forçar setup pelo RR alto)", 
+    "Antecipar Sweep (Entrar sem liquidez limpa)", 
+    "Operar no Ruído (Feriado/Fim de Semana)", 
+    "Overtrading (Não respeitar limite de stops)", 
+    "Revenge Trading (Vingança)", 
+    "Gatilho Inexistente (Entrar sem CHoCH em LTF)",
+    "Falta de Confluência (Setup Incompleto)",
+    "Risco Excessivo (Lote fora do plano)"
+]
 def format_currency(value: float) -> str:
     """Formata valor em USD."""
     return f"${value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
@@ -33,14 +46,14 @@ def render_execucao_tab():
         
         with col_list:
             criterios = [
-                "Liquidez capturada ou distante (Draw on Liquidity)",
+                "Liquidez já capturada ou distante (PH/PL/DoL)",
+                "Preço mitigando um POI (Order Block/Breaker/VA)",
+                "Mudança de caráter na estrutura (CHoCH)",
                 "Houve deslocamento institucional (Displacement)",
-                "Mudança de caráter na estrutura (MSS/CHoCH)",
-                "Preço mitigando um POI (Order Block/Breaker)",
                 "Confluência em Zona correta (Premium/Discount)",
-                "Alvo de Liquidez claro e definido",
-                "Relação Risco/Retorno mínima de 3:1",
-                "Gatilho técnico confirmado (Execution Trigger)"
+                "Alvo de Liquidez interna/externa claro e definido",
+                "Relação Risco/Retorno para o alvo mínima de 3:1",
+                "Gatilho técnico confirmado em LTF (Execution Trigger)"
             ]
             
             pontos = 0

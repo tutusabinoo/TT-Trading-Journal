@@ -183,7 +183,7 @@ def show_mentor() -> None:
                 st.session_state.mentor_messages.append(msg)
         else:
             st.session_state.mentor_messages = [
-                {"role": "assistant", "content": "Olá, Trader. Sou o Mentor do TT Journal. Estou com acesso às estatísticas da sua conta ativa. Você pode conversar comigo ou clicar no clipe de papel anexar um print (`.png, .jpg, .jfif`) para que eu analise seus trades usando os conceitos de SMC/ICT!"}
+                {"role": "assistant", "content": "Olá, Trader. Sou o Mentor do TT Journal. Estou com acesso às estatísticas da sua conta ativa. Você pode conversar comigo ou anexar um arquivo (`.png, .jpg, .jfif, .pdf`) para que eu o analise usando os conceitos de SMC!"}
             ]
         
     # 3. Renderização do Histórico
@@ -251,7 +251,7 @@ def show_mentor() -> None:
             
         # Pede resposta ao Gemini
         with st.chat_message("assistant", avatar=":material/monitoring:"):
-            with st.spinner("Analisando contexto macro e base ICT..."):
+            with st.spinner("Analisando contexto das operações e base de conhecimento técnico..."):
                 try:
                     # Envia prompt com imagem (array) se tiver, ou o texto string + PDF text
                     raw_text_to_send = user_msg["content"] if not texto_extraido_pdf else user_text + texto_extraido_pdf
