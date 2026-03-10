@@ -230,6 +230,8 @@ def main() -> None:
 
     st.sidebar.markdown("### :material/dashboard: DASHBOARD")
     if st.sidebar.button(":material/query_stats: Visão Geral", use_container_width=True): st.session_state.current_page = "Visão Geral"
+    if st.sidebar.button(":material/bolt: Execução ", use_container_width=True): 
+        st.session_state.current_page = "Execução"
     if st.sidebar.button(":material/history: Histórico de Trades", use_container_width=True): st.session_state.current_page = "Histórico"
     
     st.sidebar.markdown("---")
@@ -253,13 +255,18 @@ def main() -> None:
     if st.sidebar.button(":material/add_circle: Lançar Trade", use_container_width=True): st.session_state.current_page = "Lançar Trade"
     if st.sidebar.button(":material/manage_accounts: Configurações", use_container_width=True): st.session_state.current_page = "Gerenciar Contas"
 
+    # --- Renderização das Páginas ---
     page = st.session_state.current_page
 
-    if not accounts and page in ["Visão Geral", "Lançar Trade", "Histórico"]:
+    if not accounts and page in ["Visão Geral", "Lançar Trade", "Histórico", "Execução"]:
         st.info("Você ainda não possui uma conta operacional. Vá em Configurações para criar a sua primeira.")
     else:
         if page == "Visão Geral":
             show_dashboard()
+        elif page == "Execução":
+            # Importamos e chamamos a função específica de execução
+            from views.dashboard import render_execucao_tab
+            render_execucao_tab()
         elif page == "Lançar Trade":
             show_imports()
         elif page == "Histórico":

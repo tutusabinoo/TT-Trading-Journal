@@ -8,90 +8,84 @@ def show_educational() -> None:
 
     if "Checklist" in aba_ativa:
         st.title(":material/fact_check: Checklist para Entradas")
-        
-        if st.button('Limpar Checklist'):
-            for key in st.session_state.keys():
-                if key.startswith('chk_'):
-                    st.session_state[key] = False
-            st.rerun()
 
         tab_detalhado, tab_resumido, tab_bloqueios = st.tabs(['Alpha Detalhado', 'Alpha Resumido', 'Bloqueios (Não Operar)'])
 
         with tab_detalhado:
             with st.expander(":material/troubleshoot: 1 - CONTEXTO (SEM ISSO NÃO OPERA)", expanded=True):
                 st.write("**Estrutura clara no HTF (TFs analíticos)**")
-                st.checkbox("Há uma tendência definida? (HH/HL ou LH/LL)?", key="chk_chk_1")
-                st.checkbox("Ou range bem definido?", key="chk_chk_2")
+                st.write("- Há uma tendência definida? (HH/HL ou LH/LL)?")
+                st.write("- Ou range bem definido?")
                 st.error("Não tem contexto? NÃO OPERA!", icon=":material/block:")
                 
                 st.write("**O preço está em um POI no TF analítico?**")
-                st.checkbox("OB é válido?", key="chk_chk_3")
-                st.checkbox("Deixou um FVG relevante após OB formado?", key="chk_chk_4")
-                st.checkbox("Tem liquidez externa próxima?", key="chk_chk_5")
+                st.write("- OB é válido?")
+                st.write("- Deixou um FVG relevante após OB formado?")
+                st.write("- Tem liquidez externa próxima?")
                 st.error("Se não está na região → NÃO OPERA!", icon=":material/block:")
                 
                 st.write("**Há uma liquidez clara no mercado?**")
-                st.checkbox("Equal Highs/lows?", key="chk_chk_6")
-                st.checkbox("PDH/PDL?", key="chk_chk_7")
-                st.checkbox("Liquidez interna bem definida?", key="chk_chk_8")
+                st.write("- Equal Highs/lows?")
+                st.write("- PDH/PDL?")
+                st.write("- Liquidez interna bem definida?")
                 st.error("Se não tem liquidez → NÃO OPERA!", icon=":material/block:")
 
             with st.expander(":material/ads_click: 2 - INTENÇÃO (SMART MONEY AGINDO)"):
                 st.write("**Houve captura de liquidez? (sweep)?**")
-                st.checkbox("Pavio claro?", key="chk_chk_9")
-                st.checkbox("Rejeição/Absorção?", key="chk_chk_10")
-                st.checkbox("Varreu stops?", key="chk_chk_11")
+                st.write("- Pavio claro?")
+                st.write("- Rejeição/Absorção?")
+                st.write("- Varreu stops?")
                 st.error("Se não varreu, NÃO OPERA!", icon=":material/block:")
 
                 st.write("**Houve deslocamento do preço?**")
-                st.checkbox("Candle forte?", key="chk_chk_12")
-                st.checkbox("Quebra de estrutura limpa?", key="chk_chk_13")
-                st.checkbox("Ineficiência gerada?", key="chk_chk_14")
+                st.write("- Candle forte?")
+                st.write("- Quebra de estrutura limpa?")
+                st.write("- Ineficiência gerada?")
                 st.error("Se não teve um movimento direcional (no qual percebemos que o institucional agiu), NÃO OPERE!", icon=":material/block:")
 
                 st.write("**Houve quebra de estrutura válida?**")
-                st.checkbox("BOS que antecedeu o CHoCH?", key="chk_chk_15")
-                st.checkbox("CHoCH válido?", key="chk_chk_16")
+                st.write("- BOS que antecedeu o CHoCH?")
+                st.write("- CHoCH válido?")
                 st.error("Se não tem quebra, NÃO OPERE!", icon=":material/block:")
 
             with st.expander(":material/fact_check: 3 - VALIDAÇÃO / EXECUÇÃO"):
                 st.write("**O OB/FVG é válido?**")
-                st.checkbox("Houve sweep (captura de liqudez) antes?", key="chk_chk_17")
-                st.checkbox("Houve deslocamento do preço pós sweep (captura de liqudez)?", key="chk_chk_18")
-                st.checkbox("Quebrou a estrutrura?", key="chk_chk_19")
+                st.write("- Houve sweep (captura de liqudez) antes?")
+                st.write("- Houve deslocamento do preço pós sweep (captura de liqudez)?")
+                st.write("- Quebrou a estrutrura?")
                 st.error("Se não tem essas 3 coisas, NÃO É UM POI!", icon=":material/block:")
 
                 st.write("**O preço está mitigando um POI?**")
-                st.checkbox("Mitigação?", key="chk_chk_20")
-                st.checkbox("Retorno ao desequilibrio?", key="chk_chk_21")
+                st.write("- Mitigação?")
+                st.write("- Retorno ao desequilibrio?")
                 st.error("Se entrou no vazio, ERRO!", icon=":material/block:")
 
                 st.write("**POSICIONAMENTO**")
-                st.checkbox("Está em zona de OTE? (Compra = Discount / Venda = Premium)", key="chk_chk_22")
-                st.checkbox("Existe liquidez na ponta oposta como alvo? (PDH/PDL, Equal Highs/Lows, Liquidez externa)", key="chk_chk_23")
+                st.write("- Está em zona de OTE? (Compra = Discount / Venda = Premium)")
+                st.write("- Existe liquidez na ponta oposta como alvo? (PDH/PDL, Equal Highs/Lows, Liquidez externa)")
                 st.error("Sem alvo? Cuidado! (veja se da pelo menos 3x1)", icon=":material/block:")
 
                 st.write("**EXECUÇÃO**")
-                st.checkbox("Entrada no micro (LTF) tem estrutura? (Fez CHoCH no micro? BOS no micro?)", key="chk_chk_24")
+                st.write("- Entrada no micro (LTF) tem estrutura? (Fez CHoCH no micro? BOS no micro?)")
                 st.error("Sem gatilho? NÃO ENTRA!", icon=":material/block:")
                 
-                st.checkbox("R/R mínimo de 3:1?", key="chk_chk_25")
+                st.write("- R/R mínimo de 3:1?")
                 st.error("Menor que isso, NÃO ENTRA!", icon=":material/block:")
                 
-                st.checkbox("Stop claro? (Atrás da liquidez, Atras do OB, Último topo)", key="chk_chk_26")
+                st.write("- Stop claro? (Atrás da liquidez, Atras do OB, Último topo)")
                 st.error("Stop sem lógica = tigrinho", icon=":material/block:")
 
                 st.write("**TEMPO (EXTRA)**")
-                st.checkbox("Em qual sessão está? Londres ou NY → ok!", key="chk_chk_27")
+                st.write("- Em qual sessão está? Londres ou NY → ok!")
                 st.error("Ásia? MUITO CUIDADO!", icon=":material/block:")
                 
-                st.checkbox("Notou se há um PO3? Acumulou? Manipulou? Distribuiu?", key="chk_chk_28")
+                st.write("- Notou se há um PO3? Acumulou? Manipulou? Distribuiu?")
 
                 st.write("**PILARES PRINCIPAIS**")
-                st.checkbox("Liquidez", key="chk_chk_29")
-                st.checkbox("Deslocamento do preço", key="chk_chk_30")
-                st.checkbox("Estrutura", key="chk_chk_31")
-                st.checkbox("POI", key="chk_chk_32")
+                st.write("- Liquidez")
+                st.write("- Deslocamento do preço")
+                st.write("- Estrutura")
+                st.write("- POI")
 
         with tab_resumido:
             col1, col2 = st.columns(2)

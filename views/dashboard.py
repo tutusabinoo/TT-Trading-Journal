@@ -16,7 +16,105 @@ ERROS_COMUNS = ["", "Sufocar o Trade (BE cedo demais)", "Alvo Encurtado (Sair an
 def format_currency(value: float) -> str:
     """Formata valor em USD."""
     return f"${value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+def render_execucao_tab():
+    """Página independente com abas internas para Checklist e Calculadora."""
+    st.title(":material/bolt: Execução")
+    st.caption("Filtre seu setup e calcule seu lote antes de abrir a ordem.")
+    st.markdown("---")
 
+    # Criando as sub-abas INTERNAS da página de Execução
+    tab_check, tab_calc = st.tabs([":material/fact_check: Checklist de Entrada", ":material/calculate: Calculadora de Risco"])
+
+    with tab_check:
+        st.subheader("Auditoria de Probabilidade")
+        
+        # Divisão em duas colunas: Esquerda para as caixas, Direita para o Score
+        col_list, col_score = st.columns([1.2, 1], gap="large")
+        
+        with col_list:
+            criterios = [
+                "Liquidez capturada ou distante (Draw on Liquidity)",
+                "Houve deslocamento institucional (Displacement)",
+                "Mudança de caráter na estrutura (MSS/CHoCH)",
+                "Preço mitigando um POI (Order Block/Breaker)",
+                "Confluência em Zona correta (Premium/Discount)",
+                "Alvo de Liquidez claro e definido",
+                "Relação Risco/Retorno mínima de 3:1",
+                "Gatilho técnico confirmado (Execution Trigger)"
+            ]
+            
+            pontos = 0
+            for i, crit in enumerate(criterios):
+                # Agora em coluna única à esquerda
+                if st.checkbox(crit, key=f"exec_check_list_{i}"):
+                    pontos += 1
+        
+        with col_score:
+            nota = (pontos / 8) * 5
+            estrelas = "⭐" * int(nota) + ("🌗" if (nota - int(nota)) >= 0.5 else "")
+            
+            # Container visual para o Score e Veredito
+            with st.container(border=True):
+                st.metric("Score do Trade", f"{nota:.1f} / 5.0")
+                st.subheader(estrelas if estrelas else "🌑")
+                
+                if nota >= 4.5: 
+                    st.success("Trade Perfeito (Alta Probabilidade)")
+                elif nota >= 3.0: 
+                    st.warning("Cenário de Probabilidade Média")
+                else: 
+                    st.error("Baixa Probabilidade (Aguarde o Setup)")
+                
+                if pontos < 8:
+                    st.caption(f"Faltam {8 - pontos} critérios para o trade perfeito.")
+
+    with tab_calc:
+        st.subheader("Cálculo de Alavancagem e Posição")
+        risco_fixo = get_valor_risco_usd()
+        st.info(f"Seu Risco Fixo configurado: **{format_currency(risco_fixo)}**")
+
+        with st.container(border=True):
+            ativo_ref = st.text_input("Ativo", placeholder="Ex: BTC, ETH...", key="calc_ativo_nome")
+            
+            margem = st.number_input("Margem ($)", min_value=1.0, value=100.0, step=10.0, format="%.2f")
+            
+            st.markdown("---")
+            c_ent, c_sl = st.columns(2)
+            ent = c_ent.number_input("Preço de Entrada", min_value=0.0, value=0.0, format="%.2f", step=0.01)
+            sl = c_sl.number_input("Preço de Stop Loss", min_value=0.0, value=0.0, format="%.2f", step=0.01)
+            tp = st.number_input("Preço de Take Profit", min_value=0.0, value=0.0, format="%.2f", step=0.01)
+            
+            if ent > 0 and sl > 0 and ent != sl:
+                diff_pct = abs(ent - sl) / ent
+                posicao_nominal = risco_fixo / diff_pct
+                alavancagem = int(posicao_nominal / margem)
+                rr_real = abs(tp - ent) / abs(ent - sl) if abs(ent - sl) > 0 else 0
+
+                st.divider()
+                
+                # --- UI DE CONFIRMAÇÃO (Aqui formatamos os milhares) ---
+                st.markdown(f"### Confirmação de Execução: {ativo_ref}")
+                
+                # Criando um resumo visual com separadores de milhar formatados
+                f_ent = f"{ent:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+                f_sl = f"{sl:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+                f_tp = f"{tp:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+                
+                st.write(f"**Entrada:** {f_ent} | **Stop Loss:** {f_sl} | **Take Profit:** {f_tp}")
+
+                res1, res2, res3 = st.columns(3)
+                res1.metric("Alavancagem", f"{alavancagem}x")
+                res2.metric("Posição ($)", format_currency(posicao_nominal))
+                res3.metric("R/R Real", f"{rr_real:.2f}R")
+                
+                if rr_real < 3:
+                    st.error(f"Risco/Retorno de {rr_real:.2f}R está abaixo do plano (3:1)")
+                else:
+                    st.success("Risco/Retorno validado.")
+            else:
+                st.caption("Insira os valores para calcular.")
+    st.markdown("---")
+    st.caption("Nota: Os cálculos de alavancagem visam manter seu prejuízo limitado ao Risco Fixo, independente da margem usada.")
 def generate_overview_pdf(df: pd.DataFrame, df_raw: pd.DataFrame, use_r: bool, valor_risco: float, is_monthly: bool, saldo_inicial: float, nome_mes: str) -> bytes:
     """Gera PDF de Visão Geral corrigindo erro de espaço horizontal."""
     pdf = FPDF(orientation="P", unit="mm", format="A4")
@@ -471,9 +569,9 @@ def render_rr_metrics(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: flo
         st.markdown(
             f"""
             <div class="metric-card">
-                <div class="metric-label">RR Médio</div>
+                <div class="metric-label">Fator RR</div>
                 <div class="metric-value">{rr_medio:.2f}R</div>
-                <div class="metric-subvalue">Soma R / Total Trades</div>
+                <div class="metric-subvalue">RR Médio de todas suas operações</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -610,14 +708,14 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
             )
 
 def render_time_analysis(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: float | None = None) -> None:
-    """Performance por Dia da Semana e Hora do Dia."""
+    """Performance por Dia da Semana."""
     if valor_risco_usd is None:
         valor_risco_usd = get_valor_risco_usd()
         
     if df.empty:
         return
         
-    st.subheader("Performance por Horário e Dia")
+    st.subheader("Performance por Dia da Semana")
     
     df_time = df.copy()
     df_time["data"] = pd.to_datetime(df_time["data"])
@@ -630,89 +728,36 @@ def render_time_analysis(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: 
     df_time["dia_semana"] = df_time["dia_semana"].map(dias_map)
     ordem_dias = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
     
-    def extract_hour(iso_str):
-        if pd.isna(iso_str) or not str(iso_str).strip():
-            return None
-        try:
-            return pd.to_datetime(iso_str).hour
-        except:
-            return None
-            
-    if "opened_at_iso" in df_time.columns:
-        df_time["hora"] = df_time["opened_at_iso"].apply(extract_hour)
-    else:
-        df_time["hora"] = None
-    
     col_pnl = "resultado_r" if use_r else "resultado_financeiro"
     if not use_r and col_pnl not in df_time.columns:
         df_time[col_pnl] = df_time["resultado_r"] * valor_risco_usd
 
     y_label = "PnL (R)" if use_r else "PnL (USD)"
 
-    c1, c2 = st.columns(2)
-    with c1:
-        grouped_dia = df_time.groupby("dia_semana")[col_pnl].sum().reindex(ordem_dias).fillna(0).reset_index()
-        fig_dia = px.bar(
-            grouped_dia, x="dia_semana", y=col_pnl, 
-            labels={"dia_semana": "Dia da Semana", col_pnl: y_label},
-            title="PnL por Dia da Semana", text_auto=".1f"
-        )
-        fig_dia.update_layout(template="plotly_dark", margin=dict(l=10, r=10, t=30, b=10))
-        st.plotly_chart(fig_dia, use_container_width=True)
-
-    with c2:
-        valid_hours = df_time.dropna(subset=["hora"])
-        if not valid_hours.empty:
-            # Definição dos turnos
-            bins = [-1, 5, 11, 17, 24]
-            labels = ["Madrugada", "Manhã", "Tarde", "Noite"]
-            valid_hours = valid_hours.copy()
-            valid_hours["turno"] = pd.cut(valid_hours["hora"], bins=bins, labels=labels, right=True)
-            
-            # Corrige hora 0 que cairia no bin errado do right=True ou -1
-            def assign_turno(h):
-                if 0 <= h <= 5: return "Madrugada"
-                elif 6 <= h <= 11: return "Manhã"
-                elif 12 <= h <= 17: return "Tarde"
-                else: return "Noite"
-            valid_hours["turno"] = valid_hours["hora"].apply(assign_turno)
-                
-            grouped_turno = valid_hours.groupby("turno")[col_pnl].sum().reindex(labels).fillna(0).reset_index()
-            
-            fig_turno = go.Figure(
-                data=[
-                    go.Bar(
-                        x=grouped_turno["turno"], 
-                        y=grouped_turno[col_pnl],
-                        marker_color="#60B4FF",
-                        text=grouped_turno[col_pnl].apply(lambda x: f"{x:.1f}"),
-                        textposition="outside",
-                        hovertemplate="Turno: %{x} | PnL Total: %{y:.2f}" + ("R" if use_r else "$") + "<extra></extra>"
-                    )
-                ]
-            )
-            
-            fig_turno.update_layout(
-                title=dict(text="PnL por Horário do Dia", font=dict(color="#f7fafc", size=14)),
-                template="plotly_dark", 
-                margin=dict(l=0, r=0, t=40, b=0),
-                plot_bgcolor="rgba(0,0,0,0)",
-                paper_bgcolor="rgba(0,0,0,0)",
-                showlegend=False,
-                hoverlabel=dict(bgcolor="#1a1e23", font_size=13, font_family="Inter, sans-serif"),
-                xaxis=dict(
-                    showgrid=False, zeroline=False, showline=False, zerolinewidth=0,
-                    tickfont=dict(color="#718096", family="Inter, sans-serif"), title=""
-                ),
-                yaxis=dict(
-                    showgrid=False, zeroline=False, showline=False, zerolinewidth=0,
-                    tickfont=dict(color="#718096", family="Inter, sans-serif"), title=""
-                )
-            )
-            st.plotly_chart(fig_turno, use_container_width=True, config={'displayModeBar': False})
-            
-        else:
-            st.info("Sem dados de horário de abertura para calcular PnL por turno.")
+    # Agrupamento e Reindexação
+    grouped_dia = df_time.groupby("dia_semana")[col_pnl].sum().reindex(ordem_dias).fillna(0).reset_index()
+    
+    # Gráfico em largura total
+    fig_dia = px.bar(
+        grouped_dia, 
+        x="dia_semana", 
+        y=col_pnl, 
+        labels={"dia_semana": "Dia da Semana", col_pnl: y_label},
+        title="PnL por Dia da Semana", 
+        text_auto=".1f",
+        color_discrete_sequence=["#60B4FF"]
+    )
+    
+    fig_dia.update_layout(
+        template="plotly_dark", 
+        margin=dict(l=10, r=10, t=40, b=10),
+        xaxis=dict(showgrid=False, title=""),
+        yaxis=dict(showgrid=False, title=y_label),
+        paper_bgcolor='rgba(0,0,0,0)',
+        plot_bgcolor='rgba(0,0,0,0)'
+    )
+    
+    st.plotly_chart(fig_dia, use_container_width=True, config={'displayModeBar': False})
 
 def render_trade_gallery(df: pd.DataFrame) -> None:
     """Galeria de Trades (Trade Replay). Exibição em Grade (3 colunas) ordenada cronologicamente."""
@@ -951,7 +996,7 @@ def show_dashboard() -> None:
     render_error_analysis(df, df_raw)
     
     st.markdown("---")
-    st.header("Performance por Horário, Dias e Ativos")
+    st.header("Performance por Dias e Ativos")
     
     render_time_analysis(df, use_r=use_r, valor_risco_usd=valor_risco)
     st.markdown("<br>", unsafe_allow_html=True)
