@@ -163,4 +163,27 @@ def show_educational() -> None:
 
     else:
         st.title(":material/menu_book: Biblioteca de Estudos")
-        st.info(':material/construction: EM DESENVOLVIMENTO: Esta seção servirá para guiar seu plano de trade e estudos.')
+        
+        # Criação das abas para a Biblioteca
+        tab_tecnica, tab_grafica, tab_institucional, tab_elliot, tab_risco = st.tabs([
+            'Análise Técnica', 
+            'Análise Gráfica', 
+            'Análise Institucional', 
+            'Ondas de Elliot', 
+            'Gestão de Risco'
+        ])
+
+        with tab_tecnica:
+            st.info(':material/construction: EM DESENVOLVIMENTO: Conteúdo de Análise Técnica.', icon=":material/engineering:")
+
+        with tab_grafica:
+            st.info(':material/construction: EM DESENVOLVIMENTO: Conteúdo de Análise Gráfica.', icon=":material/engineering:")
+
+        with tab_institucional:
+            st.info(':material/construction: EM DESENVOLVIMENTO: Conteúdo de Análise Institucional.', icon=":material/engineering:")
+
+        with tab_elliot:
+            st.info(':material/construction: EM DESENVOLVIMENTO: Conteúdo de Estudo de ciclos e contagem de ondas de Elliot.', icon=":material/engineering:")
+
+        with tab_risco:
+            st.info(':material/construction: EM DESENVOLVIMENTO: Conteúdo de Gestão de Risco.', icon=":material/engineering:")
