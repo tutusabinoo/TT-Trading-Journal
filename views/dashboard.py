@@ -378,7 +378,7 @@ def render_equity_charts(
     st.plotly_chart(fig_rr, use_container_width=True, config={'displayModeBar': False})
 
     # Gráfico 2: Evolução Patrimonial em $
-    if st.checkbox("👁️ Mostrar Saldo em $", value=False):
+    if st.checkbox("Mostrar Saldo em $", value=False):
         series_usd = get_accumulated_series(
             df, use_r=False, valor_risco_usd=valor_risco_usd, initial_balance=initial_balance, start_date=start_date
         )
@@ -719,6 +719,35 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
                 on_change=mark_acao_concluida,
                 args=(tid, True) # Callback parameters -> always setting to True since check fires it
             )
+
+    st.markdown("---")
+    st.subheader(":material/menu_book: Diário de Lições Recentes")
+    
+    df_licoes = df_global.copy()
+    if "licao_do_dia" in df_licoes.columns:
+        df_licoes = df_licoes[df_licoes["licao_do_dia"].notna()]
+        df_licoes = df_licoes[df_licoes["licao_do_dia"].astype(str).str.strip() != ""]
+        
+        if not df_licoes.empty:
+            if "data" in df_licoes.columns:
+                df_licoes["data_ord"] = pd.to_datetime(df_licoes["data"], errors="coerce")
+                df_licoes = df_licoes.sort_values("data_ord", ascending=False)
+                
+            df_licoes = df_licoes.head(5)
+            
+            for _, row in df_licoes.iterrows():
+                ativo_licao = str(row.get("ativo", "Ativo")).replace("_USDC_PERP", "")
+                data_raw_licao = row.get("data")
+                data_t_licao = pd.to_datetime(data_raw_licao).strftime("%d/%m/%Y") if pd.notna(data_raw_licao) else "??"
+                licao_texto = str(row["licao_do_dia"]).strip()
+                
+                with st.chat_message("lesson", avatar=":material/filter_list:"):
+                    st.markdown(f"**{ativo_licao}** | {data_t_licao}")
+                    st.write(f"*{licao_texto}*")
+        else:
+            st.caption("Nenhuma lição registrada ainda. Que tal anotar seu maior aprendizado no próximo trade?")
+    else:
+        st.caption("Nenhuma lição registrada ainda. Que tal anotar seu maior aprendizado no próximo trade?")
 
 def render_time_analysis(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: float | None = None) -> None:
     """Performance por Dia da Semana."""
