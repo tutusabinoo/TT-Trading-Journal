@@ -282,37 +282,34 @@ def main() -> None:
             st.session_state.current_page = "Visão Geral"
 
         st.sidebar.markdown("### :material/dashboard: DASHBOARD")
-        if st.sidebar.button(":material/query_stats: Visão Geral", use_container_width=True): st.session_state.current_page = "Visão Geral"
-        if st.sidebar.button(":material/bolt: Execução ", use_container_width=True): 
-            st.session_state.current_page = "Execução"
-        if st.sidebar.button(":material/history: Histórico de Trades", use_container_width=True): st.session_state.current_page = "Histórico"
+        if st.sidebar.button("Visão Geral", use_container_width=True): st.session_state.current_page = "Visão Geral"
+        if st.sidebar.button("Execução ", use_container_width=True): st.session_state.current_page = "Execução"
+        if st.sidebar.button("Histórico de Trades", use_container_width=True): st.session_state.current_page = "Histórico"
         
         st.sidebar.markdown("---")
         st.sidebar.markdown("### :material/school: EDUCACIONAL")
-        if st.sidebar.button(":material/smart_toy: Mentor de Trading IA", use_container_width=True): 
+        if st.sidebar.button("Mentor de Trading IA", use_container_width=True): 
             st.session_state.current_page = "Mentor"
-        if st.sidebar.button(":material/fact_check: Checklist para Entradas", use_container_width=True):
+        if st.sidebar.button("Checklist para Entradas", use_container_width=True):
             st.session_state.current_page = "Educacional"
             st.session_state.edu_tab = "Checklist"
-        
-        if st.sidebar.button(":material/menu_book: Biblioteca", use_container_width=True):
+        if st.sidebar.button("Biblioteca", use_container_width=True):
             st.session_state.current_page = "Educacional"
             st.session_state.edu_tab = "Biblioteca"
-            
-        if st.sidebar.button(":material/calendar_month: Calendário Macro", use_container_width=True):
+        if st.sidebar.button("Calendário Macro", use_container_width=True):
             st.session_state.current_page = "Educacional"
             st.session_state.edu_tab = "Calendário"
 
         if st.session_state.get("is_admin", False):
             st.sidebar.markdown("---")
             st.sidebar.markdown("### :material/groups: MENTORIA")
-            if st.sidebar.button(":material/supervised_user_circle: Mentorados", use_container_width=True): 
+            if st.sidebar.button("Mentorados", use_container_width=True): 
                 st.session_state.current_page = "Mentorados"
 
         st.sidebar.markdown("---")
         st.sidebar.markdown("### :material/settings: OPERAÇÕES")
-        if st.sidebar.button(":material/add_circle: Lançar Trade", use_container_width=True): st.session_state.current_page = "Lançar Trade"
-        if st.sidebar.button(":material/manage_accounts: Configurações", use_container_width=True): st.session_state.current_page = "Gerenciar Contas"
+        if st.sidebar.button("Lançar Trade", use_container_width=True): st.session_state.current_page = "Lançar Trade"
+        if st.sidebar.button("Configurações", use_container_width=True): st.session_state.current_page = "Gerenciar Contas"
 
     else:
         # Modo Hodler
