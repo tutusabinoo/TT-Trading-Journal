@@ -158,6 +158,19 @@ def main() -> None:
         tela_login()
         return
 
+    if "is_admin" not in st.session_state or "user_name" not in st.session_state:
+        user_config = buscar_config_firebase(st.session_state.get('user_id')) or {}
+        st.session_state.user_name = user_config.get("nome", "")
+        if not st.session_state.user_name:
+            st.session_state.user_name = user_config.get("display_name", "")
+        if not st.session_state.user_name:
+            st.session_state.user_name = user_config.get("username", "")
+
+        if st.session_state.get('user_email') == "arthursabino08@gmail.com":
+            st.session_state.is_admin = True
+        else:
+            st.session_state.is_admin = user_config.get("is_adm", False)
+
     # --- TOP NAVBAR ---
     st.markdown(
         """
@@ -179,7 +192,9 @@ def main() -> None:
     col1, col2 = st.columns([10, 1])
     with col2:
         with st.popover(":material/account_circle:"):
-            st.markdown(f"<span style='color: #a0aec0; font-size: 0.85rem;'>{st.session_state.user_email}</span>", unsafe_allow_html=True)
+            display_name = st.session_state.get('user_name', '')
+            sidebar_label = f"Olá, {display_name}" if display_name else st.session_state.user_email
+            st.markdown(f"<span style='color: #a0aec0; font-size: 0.85rem;'>{sidebar_label}</span>", unsafe_allow_html=True)
             st.markdown("<br>", unsafe_allow_html=True)
             if st.button(":material/logout: Sair", type="primary", use_container_width=True):
                 st.session_state.clear()
@@ -250,6 +265,12 @@ def main() -> None:
         st.session_state.current_page = "Educacional"
         st.session_state.edu_tab = "Calendário"
 
+    if st.session_state.get("is_admin", False):
+        st.sidebar.markdown("---")
+        st.sidebar.markdown("### :material/groups: MENTORIA")
+        if st.sidebar.button(":material/supervised_user_circle: Mentorados", use_container_width=True): 
+            st.session_state.current_page = "Mentorados"
+
     st.sidebar.markdown("---")
     st.sidebar.markdown("### :material/settings: OPERAÇÕES")
     if st.sidebar.button(":material/add_circle: Lançar Trade", use_container_width=True): st.session_state.current_page = "Lançar Trade"
@@ -277,6 +298,9 @@ def main() -> None:
         elif page == "Mentor":
             from views.mentor import show_mentor
             show_mentor()
+        elif page == "Mentorados":
+            from views.mentees import show_mentees
+            show_mentees()
         else:
             show_accounts()
 

@@ -1,7 +1,7 @@
 import streamlit as st
 import time
-from modules.database_manager import get_all_accounts, create_account, save_account_config, delete_account, save_user_rules, get_user_rules
-from database.firebase_manager import criar_usuario_convite, enviar_email_redefinicao
+from modules.database_manager import get_all_accounts, create_account, save_account_config, delete_account, save_user_rules, get_user_rules, set_perfil_usuario, invite_mentor, revoke_mentor, get_mentors_list
+from database.firebase_manager import criar_usuario_convite, enviar_email_redefinicao, buscar_config_firebase
 from views.history import MOTIVOS_STOP
 
 # Defina aqui o e-mail oficial do dono/admin do sistema
@@ -124,6 +124,25 @@ def show_accounts() -> None:
             else:
                 st.error("Erro ao salvar regras no banco de dados.")
 
+    st.markdown("---")
+    st.subheader(":material/share: Privacidade e Mentoria")
+    
+    # Busca a configuração atual
+    user_config = buscar_config_firebase(user_id) or {}
+    current_share = user_config.get("share_with_mentors", False)
+    
+    share_with_mentors = st.checkbox(
+        "Compartilhar meu histórico de trades com mentores para fins didáticos (Valores financeiros serão ocultados)",
+        value=current_share,
+        help="Mentores verão apenas o RR, Ativo, Data, Setup, Motivo do Stop, Erro e Lição."
+    )
+    
+    if share_with_mentors != current_share:
+        if set_perfil_usuario(user_email, share_with_mentors):
+            st.success("Preferência de compartilhamento atualizada!")
+            time.sleep(1)
+            st.rerun()
+
     # --- SESSÃO ADMIN: GESTÃO DE CONVITES ---
     if user_email == ADMIN_EMAIL:
         st.markdown("---")
@@ -131,6 +150,7 @@ def show_accounts() -> None:
         st.caption("Cadastre novos traders na plataforma informando o e-mail. Eles receberão um link seguro para definir a senha e acessar o sistema.")
         
         with st.form("form_invite_user", clear_on_submit=True):
+            nome_convidado = st.text_input("Nome do Aluno/Username", placeholder="Ex: João Silva")
             email_convidado = st.text_input("E-mail do Novo Trader", placeholder="trader@email.com")
             submitted_invite = st.form_submit_button("Convidar para a Plataforma", type="primary")
             
@@ -139,7 +159,7 @@ def show_accounts() -> None:
                     st.error("Por favor, informe um e-mail válido para o convite.")
                 else:
                     try:
-                        criar_usuario_convite(email_convidado.strip())
+                        criar_usuario_convite(email_convidado.strip(), nome_convidado.strip())
                         enviar_email_redefinicao(email_convidado.strip())
                         st.success(f"Convite enviado com sucesso para **{email_convidado}**!")
                         time.sleep(3)
@@ -147,6 +167,72 @@ def show_accounts() -> None:
                     except Exception as e:
                         # Em área administrativa podemos expor o erro técnico logado
                         st.error(f"Não foi possível concluir o cadastro do usuário. Erro: {e}")
+
+        st.markdown("### Promover a Mentor")
+        with st.form("form_promote_mentor", clear_on_submit=True):
+            email_mentor = st.text_input("E-mail do Usuário para Promover a Mentor", placeholder="mentor@email.com")
+            submitted_mentor = st.form_submit_button("Conceder Acesso de Mentor", type="primary")
+            
+            if submitted_mentor:
+                if "@" not in email_mentor or "." not in email_mentor:
+                    st.error("Por favor, informe um e-mail válido.")
+                else:
+                    sucesso, msg = invite_mentor(email_mentor.strip())
+                    if sucesso:
+                        st.success(msg)
+                    else:
+                        st.error(msg)
+                        
+        st.markdown("### Mentores Ativos")
+        mentores = get_mentors_list()
+        
+        if mentores:
+            mentor_encontrado = False
+            for m in mentores:
+                email_m = m.get("email")
+                if email_m == ADMIN_EMAIL:
+                    continue # Master cannot be revoked here easily
+                    
+                mentor_encontrado = True
+                nome_m = m.get("nome", "")
+                label_m = f"**{nome_m}** ({email_m})" if nome_m else f"**{email_m}**"
+                
+                with st.container(border=True):
+                    col_m1, col_m2 = st.columns([3, 1], vertical_alignment="center")
+                    with col_m1:
+                        st.markdown(label_m)
+                    with col_m2:
+                        if st.button("Revogar Acesso", key=f"revoke_{email_m}"):
+                            st.session_state["mentor_para_revogar"] = email_m
+                            st.rerun()
+            if not mentor_encontrado:
+                st.info("Nenhum mentor adicional ativo.")
+        else:
+            st.info("Nenhum mentor adicional ativo.")
+            
+    if "mentor_para_revogar" in st.session_state:
+        _confirmar_revogacao_dialog(st.session_state["mentor_para_revogar"])
+
+@st.dialog("Confirmar Revogação")
+def _confirmar_revogacao_dialog(email):
+    st.warning(f"Tem certeza que deseja revogar o acesso de Mentor de **{email}**?")
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("Cancelar", use_container_width=True):
+            del st.session_state["mentor_para_revogar"]
+            st.rerun()
+            
+    with col2:
+        if st.button("Sim, Revogar", type="primary", use_container_width=True):
+            sucesso, msg = revoke_mentor(email)
+            if sucesso:
+                st.success(msg)
+                del st.session_state["mentor_para_revogar"]
+                time.sleep(1)
+                st.rerun()
+            else:
+                st.error(msg)
 
 @st.dialog("Confirmar Exclusão")
 def _confirmar_delecao_dialog(conta_id, conta_nome):

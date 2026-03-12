@@ -16,7 +16,12 @@ from database.firebase_manager import (
     consumir_cota_ia,
     salvar_mensagem_mentor_firebase,
     buscar_historico_mentor_firebase,
-    deletar_historico_mentor_firebase
+    deletar_historico_mentor_firebase,
+    salvar_perfil_usuario,
+    buscar_alunos_compartilhados,
+    conceder_acesso_mentor,
+    remover_acesso_mentor,
+    buscar_mentores
 )
 from logic.calculator import compute_valor_risco_usd
 
@@ -119,9 +124,13 @@ def get_valor_risco_usd() -> float:
     acc = get_active_account()
     return acc.valor_risco_usd if acc else 0.0
 
-def load_trades_df(conta_id: str) -> pd.DataFrame:
-    user_id = st.session_state.get('user_id')
-    if not user_id or not conta_id:
+def load_trades_df(conta_id: str = None, target_user_id: str = None) -> pd.DataFrame:
+    """Carrega os trades. 
+    Se target_user_id for passado, traz tudo desse usuário (Mentor mode). 
+    Caso contrário, busca do usuário logado (podendo filtrar por conta_id)."""
+    user_id = target_user_id or st.session_state.get('user_id')
+    
+    if not user_id:
         return pd.DataFrame()
         
     trades_list = buscar_trades_firebase(user_id, sub_account_id=conta_id)
@@ -139,6 +148,53 @@ def load_trades_df(conta_id: str) -> pd.DataFrame:
     if "data" in df.columns:
         df = df.sort_values(by="data", ascending=False)
     return df
+    
+def get_alunos_compartilhados() -> list:
+    """Retorna lista de dicionários com user_id e email dos alunos que compartilham dados."""
+    try:
+        return buscar_alunos_compartilhados()
+    except Exception as e:
+        print(f"Erro ao buscar alunos: {e}")
+        return []
+
+def set_perfil_usuario(email: str, share: bool) -> bool:
+    """Atualiza as preferências do usuário no Firebase."""
+    user_id = st.session_state.get('user_id')
+    if not user_id:
+        return False
+    try:
+        # Pega do session_state caso já tenhamos logado um nome
+        nome = st.session_state.get("user_name", "")
+        # Mas 'salvar_perfil_usuario' só tá pedindo email e share no original.
+        # Vou atualizar o firebase manager para não quebrar.
+        salvar_perfil_usuario(user_id, email, share)
+        return True
+    except Exception as e:
+        print(f"Erro ao salvar perfil: {e}")
+        return False
+
+def invite_mentor(email: str) -> tuple[bool, str]:
+    """Concede acesso administrativo a um usuário existente."""
+    try:
+        return conceder_acesso_mentor(email)
+    except Exception as e:
+        return False, str(e)
+
+def revoke_mentor(email: str) -> tuple[bool, str]:
+    """Remove acesso administrativo de um usuário."""
+    try:
+        return remover_acesso_mentor(email)
+    except Exception as e:
+        return False, str(e)
+
+def get_mentors_list() -> list:
+    """Retorna a lista de mentores ativos."""
+    try:
+        return buscar_mentores()
+    except Exception as e:
+        print(f"Erro ao buscar mentores: {e}")
+        return []
+
 
 def update_trade(trade_id: str, **kwargs) -> bool:
     try:

@@ -51,7 +51,7 @@ firebase = pyrebase.initialize_app(firebase_config)
 auth = firebase.auth()
 
 # --- 2.1 MÉTODOS DE ACESSO E CONVITES ---
-def criar_usuario_convite(email: str):
+def criar_usuario_convite(email: str, nome: str = ""):
     """Admin cria usuário gerando senha forte provisória sem logar via Client SDK"""
     from firebase_admin import auth as admin_auth
     senha_provisoria = secrets.token_urlsafe(12)
@@ -59,6 +59,12 @@ def criar_usuario_convite(email: str):
         email=email,
         password=senha_provisoria
     )
+    # Sempre criar o documento em users_config para já ter o e-mail ou nome salvo
+    db.collection("users_config").document(user_record.uid).set({
+        "email": email,
+        "nome": nome,
+        "share_with_mentors": False
+    }, merge=True)
     return user_record
 
 def enviar_email_redefinicao(email: str):
@@ -128,6 +134,70 @@ def buscar_config_firebase(user_id):
     if doc.exists:
         return doc.to_dict()
     return None
+
+def salvar_perfil_usuario(user_id, email, share_with_mentors):
+    """Atualiza o perfil básico do usuário."""
+    db.collection("users_config").document(user_id).set({
+        "email": email,
+        "share_with_mentors": share_with_mentors
+    }, merge=True)
+
+def buscar_alunos_compartilhados():
+    """Retorna todos os IDs e E-mails dos usuários que aceitam compartilhar trades."""
+    query = db.collection("users_config").where(filter=FieldFilter("share_with_mentors", "==", True)).stream()
+    alunos = []
+    for doc in query:
+        dados = doc.to_dict()
+        if "email" in dados:
+            alunos.append({
+                "user_id": doc.id, 
+                "email": dados["email"],
+                "nome": dados.get("nome", "")
+            })
+    return alunos
+
+def conceder_acesso_mentor(email: str):
+    """Define um usuário existente como administrador (Mentor) usando Admin SDK."""
+    from firebase_admin import auth as admin_auth
+    try:
+        user_record = admin_auth.get_user_by_email(email)
+        db.collection("users_config").document(user_record.uid).set({
+            "is_adm": True,
+            "email": email # Garante que o email está salvo
+        }, merge=True)
+        return True, "Acesso de Mentor concedido com sucesso."
+    except admin_auth.UserNotFoundError:
+        return False, "Usuário não encontrado. Peça para ele criar uma conta ou envie um convite primeiro."
+    except Exception as e:
+        return False, str(e)
+
+def remover_acesso_mentor(email: str):
+    """Remove a flag de administrador de um usuário no Firestore."""
+    from firebase_admin import auth as admin_auth
+    try:
+        user_record = admin_auth.get_user_by_email(email)
+        db.collection("users_config").document(user_record.uid).set({
+            "is_adm": False
+        }, merge=True)
+        return True, f"Acesso revogado de {email}."
+    except admin_auth.UserNotFoundError:
+        return False, "Usuário não encontrado."
+    except Exception as e:
+        return False, str(e)
+
+def buscar_mentores() -> list:
+    """Busca usuários que possuem a tag is_adm: True."""
+    query = db.collection("users_config").where(filter=FieldFilter("is_adm", "==", True)).stream()
+    mentores = []
+    for doc in query:
+        dados = doc.to_dict()
+        if "email" in dados:
+            mentores.append({
+                "email": dados.get("email"),
+                "nome": dados.get("nome", "")
+            })
+    return mentores
+
 
 def salvar_config_regras_firebase(user_id, configuracoes_dict):
     """Salva as regras dinâmicas de ação atreladas aos motivos de stop."""
