@@ -189,22 +189,6 @@ def main() -> None:
         """, unsafe_allow_html=True
     )
     
-    col1, col2 = st.columns([10, 1])
-    with col2:
-        with st.popover(":material/account_circle:"):
-            display_name = st.session_state.get('user_name', '')
-            sidebar_label = f"Olá, {display_name}" if display_name else st.session_state.user_email
-            st.markdown(f"<span style='color: #a0aec0; font-size: 0.85rem;'>{sidebar_label}</span>", unsafe_allow_html=True)
-            st.markdown("<br>", unsafe_allow_html=True)
-            if st.button(":material/logout: Sair", type="primary", use_container_width=True):
-                st.session_state.clear()
-                st.rerun()
-    
-    st.markdown("---")
-
-    st.sidebar.markdown('<div class="sidebar-title">TT Trading Journal</div>', unsafe_allow_html=True)
-    st.sidebar.markdown("---")
-    
     # Definição e inicialização segura de variáveis de estado
     if "app_mode" not in st.session_state:
         st.session_state.app_mode = "Trader"
@@ -224,6 +208,36 @@ def main() -> None:
             st.session_state.app_mode = "Trader"
             if st.session_state.get("current_page") not in ["Visão Geral", "Execução", "Histórico", "Lançar Trade", "Gerenciar Contas", "Mentor", "Educacional", "Mentorados"]:
                 st.session_state.current_page = "Visão Geral"
+
+    col1, col2 = st.columns([10, 1])
+    with col2:
+        with st.popover(":material/account_circle:"):
+            display_name = st.session_state.get('user_name', '')
+            sidebar_label = f"Olá, {display_name}" if display_name else st.session_state.user_email
+            st.markdown(f"<span style='color: #a0aec0; font-size: 0.85rem;'>{sidebar_label}</span>", unsafe_allow_html=True)
+            
+            st.markdown("---")
+            st.markdown("**Ambiente de Trabalho**")
+            
+            modo_selecionado = st.toggle(
+                "Modo Hodler", 
+                key="modo_global", 
+                on_change=mode_changed,
+                help="Alterne entre operações de curto prazo e gestão de patrimônio."
+            )
+            
+            status_modo = "Hodler" if st.session_state.get("modo_global", False) else "Trader"
+            st.caption(f"Você está no modo: **{status_modo}**")
+            st.markdown("---")
+            
+            if st.button(":material/logout: Sair", type="primary", use_container_width=True):
+                st.session_state.clear()
+                st.rerun()
+    
+    st.markdown("---")
+
+    st.sidebar.markdown('<div class="sidebar-title">TT Trading Journal</div>', unsafe_allow_html=True)
+    st.sidebar.markdown("---")
 
     # --- Gerenciamento de Sub-Contas (Firestore) ---
     accounts = get_all_accounts()
@@ -260,14 +274,7 @@ def main() -> None:
             st.sidebar.warning("Nenhuma conta operacional.")
             st.sidebar.write("")
 
-    # Seletor de Modo
-    col_t1, col_t2 = st.sidebar.columns([1.5, 2])
-    with col_t1:
-        st.markdown('<p style="margin-top:7px; margin-left: 53px; font-weight: 600; font-size: 0.99rem; color: inherit;">Trader</p>', unsafe_allow_html=True)
-    with col_t2:
-        st.toggle("Hodler", key="modo_global", on_change=mode_changed)
-    
-    st.sidebar.markdown("---")
+
 
     # Navigation
     if st.session_state.get("app_mode", "Trader") == "Trader":
