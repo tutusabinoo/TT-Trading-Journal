@@ -205,76 +205,121 @@ def main() -> None:
     st.sidebar.markdown('<div class="sidebar-title">TT Trading Journal</div>', unsafe_allow_html=True)
     st.sidebar.markdown("---")
     
-    # --- Gerenciamento de Sub-Contas (Firestore) ---
-    accounts = get_all_accounts()
-    
-    if accounts:
-        active_account = get_active_account()
-        active_idx = next((i for i, acc in enumerate(accounts) if acc.id == active_account.id), 0)
+    # Definição e inicialização segura de variáveis de estado
+    if "app_mode" not in st.session_state:
+        st.session_state.app_mode = "Trader"
         
-        st.sidebar.markdown('### :material/account_balance_wallet: Selecionar Conta Ativa')
+    if "modo_global" not in st.session_state:
+        st.session_state.modo_global = (st.session_state.app_mode == "Hodler")
         
-        def account_changed():
-            selected = st.session_state.sidebar_global_account_selector
-            for a in st.session_state._all_accounts_cache:
-                if a.nome == selected:
-                    st.session_state.active_account_id = a.id
-                    break
-                    
-        st.session_state._all_accounts_cache = accounts
-        
-        st.sidebar.selectbox(
-            label="Sempre filtre por esta conta:",
-            options=[acc.nome for acc in accounts],
-            index=active_idx,
-            key="sidebar_global_account_selector",
-            label_visibility="collapsed",
-            on_change=account_changed
-        )
-                
-        curr_acc = get_active_account()
-        st.sidebar.caption(f"1R = ${curr_acc.valor_risco_usd:.2f} | Risco: {curr_acc.risco_pct}%")
-        st.sidebar.markdown("---")
-    else:
-        st.sidebar.warning("Nenhuma conta operacional.")
-        st.sidebar.markdown("---")
-    
-    # Navigation
     if "current_page" not in st.session_state:
         st.session_state.current_page = "Visão Geral"
 
-    st.sidebar.markdown("### :material/dashboard: DASHBOARD")
-    if st.sidebar.button(":material/query_stats: Visão Geral", use_container_width=True): st.session_state.current_page = "Visão Geral"
-    if st.sidebar.button(":material/bolt: Execução ", use_container_width=True): 
-        st.session_state.current_page = "Execução"
-    if st.sidebar.button(":material/history: Histórico de Trades", use_container_width=True): st.session_state.current_page = "Histórico"
+    def mode_changed():
+        if st.session_state.get("modo_global", False):
+            st.session_state.app_mode = "Hodler"
+            if st.session_state.get("current_page") not in ["Configurações Hodler", "Lançar Holds", "Histórico de Holds", "Dashboard Portfolio"]:
+                st.session_state.current_page = "Dashboard Portfolio"
+        else:
+            st.session_state.app_mode = "Trader"
+            if st.session_state.get("current_page") not in ["Visão Geral", "Execução", "Histórico", "Lançar Trade", "Gerenciar Contas", "Mentor", "Educacional", "Mentorados"]:
+                st.session_state.current_page = "Visão Geral"
+
+    # --- Gerenciamento de Sub-Contas (Firestore) ---
+    accounts = get_all_accounts()
+    
+    if not st.session_state.modo_global:
+        if accounts:
+            active_account = get_active_account()
+            active_idx = next((i for i, acc in enumerate(accounts) if acc.id == active_account.id), 0)
+            
+            st.sidebar.markdown('### :material/account_balance_wallet: Selecionar Conta Ativa')
+            
+            def account_changed():
+                selected = st.session_state.sidebar_global_account_selector
+                for a in st.session_state._all_accounts_cache:
+                    if a.nome == selected:
+                        st.session_state.active_account_id = a.id
+                        break
+                        
+            st.session_state._all_accounts_cache = accounts
+            
+            st.sidebar.selectbox(
+                label="Sempre filtre por esta conta:",
+                options=[acc.nome for acc in accounts],
+                index=active_idx,
+                key="sidebar_global_account_selector",
+                label_visibility="collapsed",
+                on_change=account_changed
+            )
+                    
+            curr_acc = get_active_account()
+            st.sidebar.caption(f"1R = ${curr_acc.valor_risco_usd:.2f} | Risco: {curr_acc.risco_pct}%")
+            st.sidebar.write("")
+        else:
+            st.sidebar.warning("Nenhuma conta operacional.")
+            st.sidebar.write("")
+
+    # Seletor de Modo
+    col_t1, col_t2 = st.sidebar.columns([1.5, 2])
+    with col_t1:
+        st.markdown('<p style="margin-top:7px; margin-left: 53px; font-weight: 600; font-size: 0.99rem; color: inherit;">Trader</p>', unsafe_allow_html=True)
+    with col_t2:
+        st.toggle("Hodler", key="modo_global", on_change=mode_changed)
     
     st.sidebar.markdown("---")
-    st.sidebar.markdown("### :material/school: EDUCACIONAL")
-    if st.sidebar.button(":material/smart_toy: Mentor de Trading IA", use_container_width=True): 
-        st.session_state.current_page = "Mentor"
-    if st.sidebar.button(":material/fact_check: Checklist para Entradas", use_container_width=True):
-        st.session_state.current_page = "Educacional"
-        st.session_state.edu_tab = "Checklist"
-    
-    if st.sidebar.button(":material/menu_book: Biblioteca", use_container_width=True):
-        st.session_state.current_page = "Educacional"
-        st.session_state.edu_tab = "Biblioteca"
+
+    # Navigation
+    if st.session_state.get("app_mode", "Trader") == "Trader":
+        if st.session_state.get("current_page") not in ["Visão Geral", "Execução", "Histórico", "Lançar Trade", "Gerenciar Contas", "Mentor", "Educacional", "Mentorados"]:
+            st.session_state.current_page = "Visão Geral"
+
+        st.sidebar.markdown("### :material/dashboard: DASHBOARD")
+        if st.sidebar.button(":material/query_stats: Visão Geral", use_container_width=True): st.session_state.current_page = "Visão Geral"
+        if st.sidebar.button(":material/bolt: Execução ", use_container_width=True): 
+            st.session_state.current_page = "Execução"
+        if st.sidebar.button(":material/history: Histórico de Trades", use_container_width=True): st.session_state.current_page = "Histórico"
         
-    if st.sidebar.button(":material/calendar_month: Calendário Macro", use_container_width=True):
-        st.session_state.current_page = "Educacional"
-        st.session_state.edu_tab = "Calendário"
-
-    if st.session_state.get("is_admin", False):
         st.sidebar.markdown("---")
-        st.sidebar.markdown("### :material/groups: MENTORIA")
-        if st.sidebar.button(":material/supervised_user_circle: Mentorados", use_container_width=True): 
-            st.session_state.current_page = "Mentorados"
+        st.sidebar.markdown("### :material/school: EDUCACIONAL")
+        if st.sidebar.button(":material/smart_toy: Mentor de Trading IA", use_container_width=True): 
+            st.session_state.current_page = "Mentor"
+        if st.sidebar.button(":material/fact_check: Checklist para Entradas", use_container_width=True):
+            st.session_state.current_page = "Educacional"
+            st.session_state.edu_tab = "Checklist"
+        
+        if st.sidebar.button(":material/menu_book: Biblioteca", use_container_width=True):
+            st.session_state.current_page = "Educacional"
+            st.session_state.edu_tab = "Biblioteca"
+            
+        if st.sidebar.button(":material/calendar_month: Calendário Macro", use_container_width=True):
+            st.session_state.current_page = "Educacional"
+            st.session_state.edu_tab = "Calendário"
 
-    st.sidebar.markdown("---")
-    st.sidebar.markdown("### :material/settings: OPERAÇÕES")
-    if st.sidebar.button(":material/add_circle: Lançar Trade", use_container_width=True): st.session_state.current_page = "Lançar Trade"
-    if st.sidebar.button(":material/manage_accounts: Configurações", use_container_width=True): st.session_state.current_page = "Gerenciar Contas"
+        if st.session_state.get("is_admin", False):
+            st.sidebar.markdown("---")
+            st.sidebar.markdown("### :material/groups: MENTORIA")
+            if st.sidebar.button(":material/supervised_user_circle: Mentorados", use_container_width=True): 
+                st.session_state.current_page = "Mentorados"
+
+        st.sidebar.markdown("---")
+        st.sidebar.markdown("### :material/settings: OPERAÇÕES")
+        if st.sidebar.button(":material/add_circle: Lançar Trade", use_container_width=True): st.session_state.current_page = "Lançar Trade"
+        if st.sidebar.button(":material/manage_accounts: Configurações", use_container_width=True): st.session_state.current_page = "Gerenciar Contas"
+
+    else:
+        # Modo Hodler
+        if st.session_state.get("current_page") not in ["Configurações Hodler", "Lançar Holds", "Histórico de Holds", "Dashboard Portfolio"]:
+            st.session_state.current_page = "Dashboard Portfolio"
+
+        st.sidebar.markdown("### :material/wallet: HODLER")
+        if st.sidebar.button(":material/donut_large: Dashboard", use_container_width=True): st.session_state.current_page = "Dashboard Portfolio"
+        if st.sidebar.button(":material/history: Histórico", use_container_width=True): st.session_state.current_page = "Histórico de Holds"
+        
+        st.sidebar.markdown("---")
+        st.sidebar.markdown("### :material/settings: GERENCIAR")
+        if st.sidebar.button(":material/add_circle: Lançar Holds", use_container_width=True): st.session_state.current_page = "Lançar Holds"
+        if st.sidebar.button(":material/tune: Configurações", use_container_width=True): st.session_state.current_page = "Configurações Hodler"
 
     # --- Renderização das Páginas ---
     page = st.session_state.current_page
@@ -301,6 +346,18 @@ def main() -> None:
         elif page == "Mentorados":
             from views.mentees import show_mentees
             show_mentees()
+        elif page == "Configurações Hodler":
+            from views.hodler_config import render_hodler_config
+            render_hodler_config()
+        elif page == "Lançar Holds":
+            from views.hodler_launch import render_hodler_launch
+            render_hodler_launch()
+        elif page == "Histórico de Holds":
+            from views.hodler_history import render_hodler_history
+            render_hodler_history()
+        elif page == "Dashboard Portfolio":
+            from views.hodler_dashboard import render_hodler_dashboard
+            render_hodler_dashboard()
         else:
             show_accounts()
 

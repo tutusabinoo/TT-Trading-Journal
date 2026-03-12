@@ -283,3 +283,60 @@ def deletar_historico_mentor_firebase(user_id):
             
     if count % 500 != 0 or count == 0:
         batch.commit()
+
+# --- 5. FUNÇÕES DO MÓDULO HODLER ---
+def salvar_hold_config_firebase(user_id, config_dict):
+    """Salva a configuração da carteira de longo prazo (ativos e % desejada)."""
+    db.collection("holds_config").document(user_id).set(config_dict, merge=True)
+
+def buscar_hold_config_firebase(user_id):
+    """Busca a configuração da carteira do usuário."""
+    doc_ref = db.collection("holds_config").document(user_id)
+    doc = doc_ref.get()
+    if doc.exists:
+        return doc.to_dict()
+    return {}
+
+def salvar_hold_transaction_firebase(user_id, transaction_dict):
+    """Salva um lançamento de hold (compra ou venda)."""
+    transaction_dict["user_id"] = user_id
+    db.collection("holds_transactions").add(transaction_dict)
+
+def buscar_holds_transactions_firebase(user_id):
+    """Busca todos os lançamentos de hold do usuário."""
+    query = db.collection("holds_transactions").where(filter=FieldFilter("user_id", "==", user_id)).stream()
+    transactions = []
+    for doc in query:
+        t_dict = doc.to_dict()
+        t_dict["id"] = doc.id
+        transactions.append(t_dict)
+    
+    # Ordenar por data (descendente) em memória se tiver data
+    transactions.sort(key=lambda x: x.get("data", ""), reverse=True)
+    return transactions
+
+def deletar_hold_transaction_firebase(transaction_id):
+    """Remove um lançamento do histórico de holds."""
+    db.collection("holds_transactions").document(transaction_id).delete()
+
+def salvar_portfolio_snapshot_firebase(user_id, date_str, snapshot_data):
+    """Salva a fotografia diária da carteira em holds_portfolio_history."""
+    # O user_id é guardado no doc e também date_str é chave e valor para fácil busca
+    snapshot_data["user_id"] = user_id
+    snapshot_data["data"] = date_str
+    
+    # Salvar na coleção com ID "{user_id}_{date_str}" para atuar como Upsert em caso de reload no mesmo dia
+    doc_id = f"{user_id}_{date_str}"
+    db.collection("holds_portfolio_history").document(doc_id).set(snapshot_data, merge=True)
+
+def buscar_portfolio_history_firebase(user_id):
+    """Retorna todos os snapshots diários da carteira do usuário ordenados."""
+    query = db.collection("holds_portfolio_history").where(filter=FieldFilter("user_id", "==", user_id)).stream()
+    history = []
+    for doc in query:
+        dados = doc.to_dict()
+        dados["id"] = doc.id
+        history.append(dados)
+        
+    history.sort(key=lambda x: x.get("data", ""))
+    return history
