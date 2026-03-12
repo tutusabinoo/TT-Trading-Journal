@@ -236,7 +236,37 @@ def main() -> None:
     
     st.markdown("---")
 
-    st.sidebar.markdown('<div class="sidebar-title">TT Trading Journal</div>', unsafe_allow_html=True)
+    st.sidebar.markdown(
+    f'''
+    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; margin-bottom: 30px; padding: 10px 0;">
+        <img src="https://cdn-icons-png.flaticon.com/512/15753/15753726.png" width="55" style="filter: drop-shadow(0px 4px 10px rgba(0,255,163,0.3)); margin-bottom: 10px;">
+        <div style="line-height: 1.1;">
+            <span style="
+                display: block;
+                font-size: 1.8rem; 
+                font-weight: 800; 
+                background: linear-gradient(45deg, #00FFA3, #0075FF);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                font-family: 'Inter', sans-serif;
+                letter-spacing: -1px;
+                text-transform: uppercase;
+            ">TT Trading</span>
+            <span style="
+                display: block;
+                font-size: 1.1rem; 
+                font-weight: 400; 
+                color: #a0aec0; 
+                font-family: 'Inter', sans-serif;
+                letter-spacing: 4px;
+                text-transform: uppercase;
+                margin-top: -5px;
+            ">Journal</span>
+        </div>
+    </div>
+    ''', 
+    unsafe_allow_html=True
+)
     st.sidebar.markdown("---")
 
     # --- Gerenciamento de Sub-Contas (Firestore) ---
