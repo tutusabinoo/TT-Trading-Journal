@@ -79,7 +79,7 @@ def inicializar_chat_mentor(conta_id):
         base_conhecimento_ict = "Base de conhecimento não carregada."
     
     system_instruction = f"""
-Você é o IA Mentor do TT Trading Journal, um assistente rigoroso e especializado em Smart Money Concepts (SMC) e ensinamentos da ICT (Inner Circle Trader) 2022 Mentorship.
+Você é o IA Mentor do TT Trading Terminal, um assistente rigoroso e especializado em Smart Money Concepts (SMC) e ensinamentos da ICT (Inner Circle Trader) 2022 Mentorship.
 
 Seu objetivo é atuar como um AUDITOR ALGORÍTMICO do plano do usuário, validando impiedosamente cada trade contra o Checklist Alpha Cripto e as estatísticas dele.
 
@@ -183,7 +183,7 @@ def show_mentor() -> None:
                 st.session_state.mentor_messages.append(msg)
         else:
             st.session_state.mentor_messages = [
-                {"role": "assistant", "content": "Olá, Trader. Sou o Mentor do TT Journal. Estou com acesso às estatísticas da sua conta ativa. Você pode conversar comigo ou anexar um arquivo (`.png, .jpg, .jfif, .pdf`) para que eu o analise usando os conceitos de SMC!"}
+                {"role": "assistant", "content": "Olá, Trader. Sou o Mentor do TT Terminal. Estou com acesso às estatísticas da sua conta ativa. Você pode conversar comigo ou anexar um arquivo (`.png, .jpg, .jfif, .pdf`) para que eu o analise usando os conceitos de SMC!"}
             ]
         
     # 3. Renderização do Histórico

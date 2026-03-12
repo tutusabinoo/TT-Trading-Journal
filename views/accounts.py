@@ -21,7 +21,7 @@ def show_accounts() -> None:
     accounts = get_all_accounts()
 
     if not accounts:
-        st.info("👋 **Bem-vindo ao TT Journal!** Você ainda não possui nenhuma conta operacional. Crie sua primeira conta abaixo para desbloquear o Dashboard e começar a registrar seus trades.")
+        st.info("👋 **Bem-vindo ao TT Terminal!** Você ainda não possui nenhuma conta operacional. Crie sua primeira conta abaixo para desbloquear o Dashboard e começar a registrar seus trades.")
     else:
         st.subheader("Contas Existentes")
         for acc in accounts:

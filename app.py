@@ -6,7 +6,7 @@ from views.imports import show_imports
 from views.accounts import show_accounts
 
 st.set_page_config(
-    page_title="TT Trading Journal",
+    page_title="TT Trading Terminal",
     page_icon="https://cdn-icons-png.flaticon.com/512/15753/15753726.png",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -124,7 +124,7 @@ def tela_login() -> None:
     
     with col2:
         st.markdown("<br><br>", unsafe_allow_html=True)
-        st.title(":material/lock: TT Trading Journal")
+        st.title(":material/lock: TT Trading Terminal")
         st.markdown("Bem-vindo de volta! Por favor, faça login na sua conta.")
         
         with st.form("login_form"):
@@ -261,7 +261,7 @@ def main() -> None:
                 letter-spacing: 4px;
                 text-transform: uppercase;
                 margin-top: -5px;
-            ">Journal</span>
+            ">Terminal</span>
         </div>
     </div>
     ''', 
