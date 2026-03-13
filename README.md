@@ -42,6 +42,7 @@ O centro nervoso focado no operacional de curto prazo e na correta execução co
 - 🧮 **Calculadora de Risco (1R) e Lote Automático:** Dimensionamento da mão dinâmico baseado no percentual de risco 1R estipulado, com cálculo automático do lote ideal perante o tamanho da conta.
 - ✅ **Checklist de Probabilidade:** Confluência das regras estipuladas por estratégia e validador do trade unificado com o **Diário de Trades** e registro das fundamentais "Lições do Dia".
 - ⚠️ **Sistema de Ações Corretivas (Penalidades):** Sistema disciplinar inteligente guiado por quebras de regras ("Motivos de Stop"). Ao fugir do plano, impõe travas operacionais e ações corretivas obrigatórias para ganho de foco técnico.
+- 📈 **Biblioteca de conteúdos:** Sistema de biblioteca onde está disponível ao aluno resumos com imagens e textos de todas as aulas do curso/mentoria para estudo e consulta individual.
 
 ---
 
@@ -72,6 +73,7 @@ Um autêntico tutor virtual altamente preparado na disciplina teórica empregada
 
 - 🧠 O **IA Mentor** lê seus conhecimentos diretamente de arquivos bases `.txt` estruturados internamente (ex: conceitos fundadores do Smart Money Concepts e ICT).
 - Ao analisar trades diários do indivíduo baseados no que ele acabou de postar no jornal ou em perguntas abertas que foram encaminhadas, a IA invoca a teoria e correlaciona a resposta com base unicamente no *método de aprovação do mentor humano*, fornecendo correções de alto nível e consistentes sob a ótica operacional defendida no programa.
+- O conteúdo lido pelo **IA Mentor** será posteriormente alterado para a transcrição/resumo das aulas da mentoria do cliente (mentor) tornando-a em um mentor especializado no seu curso 24/7
 
 ---
 
