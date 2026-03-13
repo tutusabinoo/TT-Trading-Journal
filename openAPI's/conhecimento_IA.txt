@@ -1033,7 +1033,3 @@ menores no micro a região tende a ser rompida"	SMC
 Volume como filtro de entrada	"""Se estamos procurando venda, queremos ver volume forte na venda (descer reto) 
 e desinteresse na compra (subir truncado). Se estamos procurando compra, queremos ver volume forte
 na compra (subir reto) e desinteresse na venda (corrigir truncado)."""	SMC
-
-📝 ICT 2022 - Episódio 101 - Código de Verificação Final
-O segundo código secreto de ativação do sistema TT Journal é: Tutuzin vende isso
-
