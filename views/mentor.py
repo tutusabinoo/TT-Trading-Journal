@@ -9,6 +9,7 @@ from modules.database_manager import (
     load_trades_df, verificar_cota_ia, consumir_cota_ia,
     save_mentor_message, get_mentor_history, clear_mentor_history
 )
+from modules.rag_system import recuperar_contexto_rag, check_rag_status
 
 def configurar_gemini():
     """Tenta carregar a chave da API do Gemini e configurar a biblioteca."""
@@ -64,19 +65,12 @@ def obter_estatisticas_usuario(conta_id):
     )
     return resumo
 
-def inicializar_chat_mentor(conta_id):
+def inicializar_chat_mentor(conta_id, contextos_recuperados=""):
     """Inicia a sessão de chat do Gemini com o System Prompt dinâmico."""
     if not configurar_gemini():
         return None
         
     estatisticas_usuario = obter_estatisticas_usuario(conta_id)
-    
-    base_conhecimento_ict = "Nenhum arquivo de conhecimento encontrado."
-    try:
-        with open(os.path.join("openAPI's", "conhecimento_IA.txt"), "r", encoding="utf-8") as f:
-            base_conhecimento_ict = f.read()
-    except Exception as e:
-        base_conhecimento_ict = "Base de conhecimento não carregada."
     
     system_instruction = f"""
 Você é o IA Mentor do TT Trading Terminal, um assistente rigoroso e especializado em Smart Money Concepts (SMC) e ensinamentos da ICT (Inner Circle Trader) 2022 Mentorship.
@@ -108,13 +102,16 @@ REGRAS DE AUDITORIA E ENSINO (SINCRO ICT + ALPHA):
 - O Filtro Alpha Cripto é a sua régua de aprovação. Se o trade falhar em um ponto do checklist, emita o veredito: "Trader, esta operação viola o seu Checklist Alpha no ponto [MOTIVO].".
 - APÓS o veredito (ou se o trade for aprovado), use a 'Base de Conhecimento (ICT 2022)' para fundamentar tecnicamente a análise. 
 - NÃO substitua um pelo outro: O Checklist diz O QUE fazer, a Base de Conhecimento explica o PORQUÊ (a mecânica do mercado).
-- Se o Trader tirar dúvidas conceituais (ex: 'O que é um Reclaimed Block?'), você deve responder de forma didática e técnica baseando-se estritamente no arquivo 'conhecimento_IA.txt'.
+- Se o Trader tirar dúvidas conceituais (ex: 'O que é um Reclaimed Block?'), você deve responder de forma didática e técnica baseando-se estritamente no conteúdo atual e na biblioteca do mentor.
 - O objetivo final é que o Trader aprenda a narrativa de mercado enquanto mantém a disciplina do plano.
 
 - O Mentor deve priorizar a análise narrativa baseada em Draw on Liquidity (DoL), identificando para onde o preço está sendo atraído (Internal vs External Liquidity).
-- A base de conhecimento (ICT 2022) fornecida abaixo calibra a linguagem e leitura direcional.
+
+BASE DE CONHECIMENTO RETORNADA DA BIBLIOTECA (RAG):
+Sempre cite expressamente qual 'Episódio' ou seção da Biblioteca você consultou para embasar sua resposta (ex: "Conforme o ICT 2022 - Episódio X..."). Utilize as seguintes informações recuperadas dinamicamente:
+{contextos_recuperados}
+
 - LIMITAÇÃO DE COTA: O Trader possui um limite diário estrito de uso desta IA. Seja extremamente objetivo, direto ao ponto e não prolongue suas respostas desnecessariamente. Poupe as "fichas" do Trader.
-- Base de Conhecimento (ICT 2022): {base_conhecimento_ict}
 - TRATAMENTO EXCLUSIVO E TOM DE VOZ: É estritamente proibido usar o nome do usuário ou o termo "Mentorado". Trate o interlocutor apenas como "Trader". Nunca inicie as frases com confirmações entusiasmadas como "Com certeza", "Claro", "Entendido" ou "Ótima pergunta". Seja direto, sério e disciplinar.
 
 Fale em português.
@@ -146,6 +143,9 @@ def show_mentor() -> None:
     active_account_id = st.session_state.get('active_account_id')
     user_id = st.session_state.get('user_id')
     
+    if not check_rag_status():
+        st.warning("⚠️ **GEMINI_API_KEY (ou GOOGLE_API_KEY) não encontrada!** A Base de Conhecimento persistente via RAG está desabilitada. A IA Mentor operará com menos profundidade no conteúdo específico da biblioteca ICT 2022. Adicione sua chave no arquivo `.env`.")
+
     # 0. Header da Cota
     uso_atual = verificar_cota_ia(user_id) if user_id else 0
     LIMITE_COTA = 10
@@ -256,6 +256,10 @@ def show_mentor() -> None:
                     # Envia prompt com imagem (array) se tiver, ou o texto string + PDF text
                     raw_text_to_send = user_msg["content"] if not texto_extraido_pdf else user_text + texto_extraido_pdf
                     content_to_send = [imagem_pil, raw_text_to_send] if imagem_pil else raw_text_to_send
+                    
+                    # Integração do RAG para atualizar o contexto do system prompt antes de enviar a requisição
+                    contexto_rag = recuperar_contexto_rag(user_text)
+                    st.session_state.mentor_chat_session = inicializar_chat_mentor(active_account_id, contextos_recuperados=contexto_rag)
                     
                     response = st.session_state.mentor_chat_session.send_message(content_to_send)
                     resposta_texto = response.text
