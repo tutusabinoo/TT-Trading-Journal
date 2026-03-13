@@ -2,6 +2,7 @@ import streamlit as st
 import pytz
 from datetime import datetime
 import pandas as pd
+import os
 
 def show_educational() -> None:
     aba_ativa = st.session_state.get("edu_tab", "Checklist")
@@ -180,7 +181,61 @@ def show_educational() -> None:
             st.info(':material/construction: EM DESENVOLVIMENTO: Conteúdo de Análise Gráfica.', icon=":material/engineering:")
 
         with tab_institucional:
-            st.info(':material/construction: EM DESENVOLVIMENTO: Conteúdo de Análise Institucional.', icon=":material/engineering:")
+            st.markdown("## :material/menu_book: Base de Conhecimento Institucional (SMC/ICT)")
+            st.markdown("Abaixo estão os resumos dos conceitos fundamentais utilizados pela nossa IA Mentor, organizados de forma prática para sua leitura e revisão.")
+            st.divider()
+            
+            file_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "openAPI's", "conhecimento_IA.txt")
+            
+            if os.path.exists(file_path):
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    content = f.read()
+
+                tabela_final = ""
+                if "Título\tTrecho\tMódulo" in content:
+                    content, tabela_final = content.split("Título\tTrecho\tMódulo", 1)
+                    tabela_final = "Título\tTrecho\tMódulo\n" + tabela_final
+
+                # Processa os episódios do ICT
+                episodes = content.split("📝")
+                
+                for ep in episodes:
+                    ep = ep.strip()
+                    if not ep:
+                        continue
+                    
+                    lines = ep.split('\n')
+                    title = "📝 " + lines[0].strip()
+                    body_text = "\n".join(lines[1:]).strip()
+                    
+                    formatted_body = ""
+                    for line in body_text.split("\n"):
+                        # Headers numéricos (ex: 1. A Hierarquia)
+                        if len(line) > 2 and line[0].isdigit() and line[1:3] == ". ":
+                            formatted_body += f"\n#### {line}\n\n"
+                        # Linhas enfatizadas antes dos dois pontos
+                        elif ":" in line and not line.startswith("http") and len(line.split(":")[0]) < 50:
+                            parts = line.split(":", 1)
+                            formatted_body += f"**{parts[0]}**:{parts[1]}\n\n"
+                        elif line.startswith("Resumo Central"):
+                            formatted_body += f"**{line}**\n\n"
+                        else:
+                            formatted_body += f"{line}\n\n"
+
+                    with st.expander(title):
+                        if any(kw in title.lower() for kw in ["order block", "fair value gap", "liquidez", "liquidity", "fvg"]):
+                            st.info("💡 **Conceito Chave:** Preste atenção extra neste tópico, pois constitui um dos pilares do Smart Money Concepts.")
+                        st.markdown(formatted_body)
+
+                # Mostra a tabela final
+                if tabela_final:
+                    with st.expander("📊 Dicionário Institucional e Filtros (SMC)", expanded=False):
+                        st.markdown("### Resumo de Termos")
+                        st.info("Aqui estão conceitos diretos para consulta rápida de Order Blocks, CHoCH, BoS, e regras de filtro de entrada.")
+                        st.code(tabela_final, language="text")
+
+            else:
+                st.error("Arquivo de conhecimento não encontrado. Verifique se 'conhecimento_IA.txt' existe no diretório 'openAPI\\'s/'.")
 
         with tab_elliot:
             st.info(':material/construction: EM DESENVOLVIMENTO: Conteúdo de Estudo de ciclos e contagem de ondas de Elliot.', icon=":material/engineering:")
