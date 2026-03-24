@@ -2,9 +2,11 @@ import os
 import shutil
 import glob
 import streamlit as st
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_google_genai import GoogleGenerativeAIEmbeddings, ChatGoogleGenerativeAI
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
+from modules.database_manager import verificar_saldo_creditos, consumir_saldo_creditos, update_trade
+from datetime import datetime, timezone
 
 VECTOR_STORE_PATH = "vector_store"
 KNOWLEDGE_DIR = "openAPI's"
@@ -128,3 +130,36 @@ def recuperar_contexto_rag(query: str, k=3):
 
 def check_rag_status():
     return bool(get_gemini_api_key())
+
+def get_mentor_feedback(lesson_text: str, user_id: str, trade_id: str) -> dict:
+    """Gera um feedback rápido e objetivo do mentor sobre uma lição registrada."""
+    saldo = verificar_saldo_creditos(user_id)
+    if saldo <= 0:
+        return {"success": False, "message": "Saldo de créditos insuficiente. Recarregue seu plano de mentoria."}
+
+    api_key = get_gemini_api_key()
+    if not api_key:
+        return {"success": False, "message": "⚠️ Não foi possível obter o feedback. Verifique a configuração da sua API Key."}
+        
+    system_prompt = (
+        "Analise a seguinte lição de um trader. Identifique se é um erro comportamental ou técnico "
+        "e sugira uma ação prática para evitar que isso se repita ou para reforçar o aprendizado. "
+        "Seja conciso (máximo 3 frases)."
+    )
+    
+    try:
+        chat = ChatGoogleGenerativeAI(
+            model="gemini-2.5-flash",
+            google_api_key=api_key,
+            temperature=0.4
+        )
+        
+        prompt = f"{system_prompt}\n\nLição do Trader: {lesson_text}"
+        response = chat.invoke(prompt)
+        
+        consumir_saldo_creditos(user_id)
+        update_trade(trade_id, mentor_feedback=response.content, feedback_date=datetime.now(timezone.utc).isoformat())
+        
+        return {"success": True, "message": response.content}
+    except Exception as e:
+        return {"success": False, "message": f"Erro ao gerar feedback: {e}"}

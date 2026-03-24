@@ -14,6 +14,8 @@ from database.firebase_manager import (
     buscar_config_regras_firebase,
     verificar_cota_ia,
     consumir_cota_ia,
+    verificar_saldo_creditos,
+    consumir_saldo_creditos,
     salvar_mensagem_mentor_firebase,
     buscar_historico_mentor_firebase,
     deletar_historico_mentor_firebase,

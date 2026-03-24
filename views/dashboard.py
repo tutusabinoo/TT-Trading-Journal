@@ -10,6 +10,7 @@ from modules.database_manager import get_active_account, get_config, get_valor_r
 from sqlalchemy import select
 from modules.logic_utils import _parse_csv_trades, _fetch_backpack_fills
 from logic.calculator import compute_valor_risco_usd, get_accumulated_series, calculate_win_rate, calculate_expectancy, calculate_profit_factor, get_daily_pnl, calculate_max_drawdown
+from modules.rag_system import get_mentor_feedback
 
 MOTIVOS_STOP = ["", "Stop de jogo", "Erro técnico/de leitura", "Erro de disciplina"]
 ERROS_COMUNS = [
@@ -735,7 +736,8 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
                 
             df_licoes = df_licoes.head(5)
             
-            for _, row in df_licoes.iterrows():
+            for index, row in df_licoes.iterrows():
+                tid = str(row.get("id", index))
                 ativo_licao = str(row.get("ativo", "Ativo")).replace("_USDC_PERP", "")
                 data_raw_licao = row.get("data")
                 data_t_licao = pd.to_datetime(data_raw_licao).strftime("%d/%m/%Y") if pd.notna(data_raw_licao) else "??"
@@ -744,6 +746,30 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
                 with st.chat_message("lesson", avatar=":material/filter_list:"):
                     st.markdown(f"**{ativo_licao}** | {data_t_licao}")
                     st.write(f"*{licao_texto}*")
+                    
+                    feedback_key = f"mentor_feedback_{tid}"
+                    feedback_banco = row.get("mentor_feedback")
+                    
+                    feedback_atual = None
+                    if feedback_banco and pd.notna(feedback_banco) and str(feedback_banco).strip():
+                        feedback_atual = feedback_banco
+                    elif feedback_key in st.session_state:
+                        feedback_atual = st.session_state[feedback_key]
+                        
+                    if feedback_atual:
+                        with st.chat_message("assistant", avatar=":material/smart_toy:"):
+                             st.write(feedback_atual)
+                    else:
+                        if st.button("💡 Sugestão do Mentor", key=f"btn_mentor_{tid}"):
+                            with st.spinner("O Mentor está analisando sua lição..."):
+                                user_id = st.session_state.get("user_id")
+                                res = get_mentor_feedback(licao_texto, user_id, tid)
+                                if res["success"]:
+                                    st.session_state[feedback_key] = res["message"]
+                                    st.toast("Crédito consumido com sucesso", icon="✅")
+                                    st.rerun()
+                                else:
+                                    st.error(res["message"])
         else:
             st.caption("Nenhuma lição registrada ainda. Que tal anotar seu maior aprendizado no próximo trade?")
     else:

@@ -6,7 +6,7 @@ import PyPDF2
 import io
 from PIL import Image
 from modules.database_manager import (
-    load_trades_df, verificar_cota_ia, consumir_cota_ia,
+    load_trades_df, verificar_saldo_creditos, consumir_saldo_creditos,
     save_mentor_message, get_mentor_history, clear_mentor_history
 )
 from modules.rag_system import recuperar_contexto_rag, check_rag_status
@@ -147,10 +147,8 @@ def show_mentor() -> None:
         st.warning("⚠️ **GEMINI_API_KEY (ou GOOGLE_API_KEY) não encontrada!** A Base de Conhecimento persistente via RAG está desabilitada. A IA Mentor operará com menos profundidade no conteúdo específico da biblioteca ICT 2022. Adicione sua chave no arquivo `.env`.")
 
     # 0. Header da Cota
-    uso_atual = verificar_cota_ia(user_id) if user_id else 0
-    LIMITE_COTA = 10
-    saldo = max(0, LIMITE_COTA - uso_atual)
-    st.markdown(f"**Fichas disponíveis: {saldo}/{LIMITE_COTA} | Próximo reset: 00:00 UTC.**")
+    saldo = verificar_saldo_creditos(user_id) if user_id else 0
+    st.markdown(f"**Fichas disponíveis: {saldo}**")
     
     # 1. Botão para limpar histórico
     c1, c2 = st.columns([8, 2])
@@ -198,7 +196,7 @@ def show_mentor() -> None:
     if saldo > 0:
         prompt = st.chat_input("Converse com o Mentor ou anexe uma imagem / PDF...", accept_file=True, file_type=['png', 'jpg', 'jpeg', 'jfif', 'pdf'])
     else:
-        prompt = st.chat_input("Cota diária atingida (0/10)", disabled=True)
+        prompt = st.chat_input("Saldo de créditos insuficiente.", disabled=True)
         
     if prompt:
         # Em versões do Streamlit >= 1.39, prompt é um ChatInputValue ou str
@@ -236,7 +234,7 @@ def show_mentor() -> None:
             custo_creditos = 1
             
         if saldo < custo_creditos:
-            st.warning(f"Você precisa de {custo_creditos} fichas para esta ação, mas possui apenas {saldo}. Remova o anexo ou aguarde o reset.")
+            st.warning(f"Você precisa de {custo_creditos} fichas para esta ação, mas possui apenas {saldo}. Remova o anexo ou recarregue seu saldo.")
             st.stop()
             
         # Adiciona a mensagem do user na UI e Banco
@@ -268,7 +266,7 @@ def show_mentor() -> None:
                     save_mentor_message(role="assistant", content=resposta_texto, has_image=False)
                     
                     if user_id:
-                        consumir_cota_ia(user_id, custo_creditos)
+                        consumir_saldo_creditos(user_id, custo_creditos)
                     st.rerun()
                 except Exception as e:
                     st.error(f"Ocorreu um erro na IA: {e}")

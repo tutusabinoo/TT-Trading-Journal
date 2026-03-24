@@ -244,6 +244,44 @@ def consumir_cota_ia(user_id, creditos=1):
     doc_ref = db.collection("users_config").document(user_id)
     doc_ref.set({"ia_usage_count": firestore.Increment(creditos)}, merge=True)
 
+def verificar_saldo_creditos(user_id):
+    """
+    Retorna o saldo de créditos disponíveis no campo 'credits'.
+    Se não houver o campo, assume 10 (cortesia) e inicializa no banco.
+    """
+    if not user_id:
+        print("DEBUG: User ID nulo ao verificar créditos.")
+        return 0
+        
+    doc_ref = db.collection("users_config").document(user_id)
+    doc = doc_ref.get()
+    
+    saldo = 10  # Cortesia inicial padrão
+    if doc.exists:
+        dados = doc.to_dict()
+        if "credits" in dados:
+            try:
+                # Conversão explícita para int
+                saldo = int(dados["credits"])
+            except (ValueError, TypeError):
+                saldo = 0
+        else:
+            # Inicializa campo se o documento existir mas sem 'credits'
+            doc_ref.set({"credits": saldo}, merge=True)
+    else:
+        # Se documento não existir, cria o nó e o campo
+        doc_ref.set({"credits": saldo}, merge=True)
+        
+    print(f"DEBUG: User={user_id} | Creditos recuperados={saldo}")
+    return saldo
+
+def consumir_saldo_creditos(user_id, quantidade=1):
+    """
+    Consome 'quantidade' de créditos do saldo estrito de mentoria.
+    """
+    doc_ref = db.collection("users_config").document(user_id)
+    doc_ref.set({"credits": firestore.Increment(-quantidade)}, merge=True)
+
 # --- 4. FUNÇÕES DE HISTÓRICO DO MENTOR IA ---
 def salvar_mensagem_mentor_firebase(user_id, role, content, has_image=False):
     """Salva uma mensagem do chat do Mentor IA para o usuário."""
