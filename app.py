@@ -4,6 +4,7 @@ from views.dashboard import show_dashboard
 from views.history import show_history
 from views.imports import show_imports
 from views.accounts import show_accounts
+from views.landing import show_vitrine, show_contato
 
 st.set_page_config(
     page_title="TT Trading Terminal",
@@ -125,6 +126,7 @@ def tela_login() -> None:
     with col2:
         st.markdown("<br><br>", unsafe_allow_html=True)
         st.title(":material/lock: TT Trading Terminal")
+        st.markdown("**Acesso ao Sistema**")
         st.markdown("Bem-vindo de volta! Por favor, faça login na sua conta.")
         
         with st.form("login_form"):
@@ -154,6 +156,51 @@ def tela_login() -> None:
 def main() -> None:
     inject_dark_theme()
     
+    # --- TOP LEVEL NAVIGATION ---
+    if "app_section" not in st.session_state:
+        st.session_state.app_section = "Início"
+        
+    st.sidebar.markdown(
+        f'''
+        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; margin-bottom: 20px; padding: 10px 0;">
+            <img src="https://cdn-icons-png.flaticon.com/512/15753/15753726.png" width="45" style="filter: drop-shadow(0px 4px 10px rgba(0,255,163,0.3)); margin-bottom: 10px;">
+            <div style="line-height: 1.1;">
+                <span style="font-size: 1.4rem; font-weight: 800; background: linear-gradient(45deg, #00FFA3, #0075FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-family: 'Inter', sans-serif; text-transform: uppercase;">TT Trading Terminal</span>
+            </div>
+        </div>
+        ''', 
+        unsafe_allow_html=True
+    )
+    
+    section_icons = {
+        "Vitrine": ":material/storefront:",
+        "Contato": ":material/contact_support:",
+        "Acesso ao Sistema": ":material/login:"
+    }
+    
+    st.sidebar.markdown("### NAVEGAÇÃO")
+    
+    if st.sidebar.button("Início", use_container_width=True, type="primary" if st.session_state.app_section == "Vitrine" else "secondary"):
+        st.session_state.app_section = "Início"
+        st.rerun()
+        
+    if st.sidebar.button("Contato", use_container_width=True, type="primary" if st.session_state.app_section == "Contato" else "secondary"):
+        st.session_state.app_section = "Contato"
+        st.rerun()
+        
+    if st.sidebar.button("Acesso ao Sistema", use_container_width=True, type="primary" if st.session_state.app_section == "Acesso ao Sistema" else "secondary"):
+        st.session_state.app_section = "Acesso ao Sistema"
+        st.rerun()
+
+    # --- Render Sections ---
+    if st.session_state.app_section == "Início":
+        show_vitrine()
+        return
+    elif st.session_state.app_section == "Contato":
+        show_contato()
+        return
+    
+    # Se chegamos aqui, a seção é "Acesso ao Sistema"
     if not st.session_state.get('autenticado', False) or 'user_id' not in st.session_state:
         tela_login()
         return
