@@ -12,12 +12,16 @@ VECTOR_STORE_PATH = "vector_store"
 KNOWLEDGE_DIR = "openAPI's"
 
 def get_gemini_api_key():
-    try:
-        api_key = st.secrets.get("GOOGLE_API_KEY", os.getenv("GOOGLE_API_KEY"))
-        if not api_key:
-            api_key = st.secrets.get("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY"))
-    except Exception:
-        api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+    """Retorna estritamente a GEMINI_API_KEY do .env para evitar conflitos."""
+    api_key = os.getenv("GEMINI_API_KEY")
+    if api_key:
+        print(f"DEBUG: [rag_system.py] GEMINI_API_KEY configurada: {api_key[:4]}...")
+    else:
+        # Se não estiver no env, tenta secrets do streamlit como fallback
+        try:
+            api_key = st.secrets.get("GEMINI_API_KEY")
+        except Exception:
+            api_key = None
     return api_key
 
 def should_rebuild_index():

@@ -1,4 +1,19 @@
 import streamlit as st
+import os
+import google.generativeai as genai
+from dotenv import load_dotenv
+
+# Forçar o .env local a sobrepor variáveis de ambiente do sistema
+load_dotenv(override=True)
+
+# Configuração Global do Gemini
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+if GEMINI_API_KEY:
+    genai.configure(api_key=GEMINI_API_KEY)
+    print(f"DEBUG: [app.py] Gemini API Key carregada: {GEMINI_API_KEY[:4]}...")
+else:
+    print("DEBUG: [app.py] GEMINI_API_KEY não encontrada no .env")
+
 from modules.database_manager import get_all_accounts, get_active_account
 from views.dashboard import show_dashboard
 from views.history import show_history

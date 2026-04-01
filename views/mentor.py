@@ -13,15 +13,20 @@ from modules.rag_system import recuperar_contexto_rag, check_rag_status
 
 def configurar_gemini():
     """Tenta carregar a chave da API do Gemini e configurar a biblioteca."""
-    try:
-        api_key = st.secrets.get("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY"))
-    except Exception:
-        api_key = os.getenv("GEMINI_API_KEY")
-        
+    # Prioridade total para o .env carregado no app.py
+    api_key = os.getenv("GEMINI_API_KEY")
+    
+    if not api_key:
+        try:
+            api_key = st.secrets.get("GEMINI_API_KEY")
+        except Exception:
+            api_key = None
+            
     if not api_key:
         st.error("⚠️ **GEMINI_API_KEY não encontrada!** Por favor, adicione sua chave nas rotinas de Secrets do Streamlit ou no arquivo `.env` para habilitar o Mentor IA.")
         return False
         
+    print(f"DEBUG: [mentor.py] Configurando Gemini com chave: {api_key[:4]}...")
     genai.configure(api_key=api_key)
     return True
 

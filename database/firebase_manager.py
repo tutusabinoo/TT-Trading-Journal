@@ -7,7 +7,7 @@ import streamlit as st
 from dotenv import load_dotenv
 from google.cloud.firestore_v1.base_query import FieldFilter
 
-load_dotenv()
+load_dotenv(override=True)
 
 # --- 1. ADMIN SDK (Para o Backend mexer no banco e gerenciar Usuários) ---
 if not firebase_admin._apps:
@@ -246,33 +246,61 @@ def consumir_cota_ia(user_id, creditos=1):
 
 def verificar_saldo_creditos(user_id):
     """
-    Retorna o saldo de créditos disponíveis no campo 'credits'.
-    Se não houver o campo, assume 10 (cortesia) e inicializa no banco.
+    Retorna o saldo de créditos (credits).
+    Reseta para 10 se hoje for um novo dia (UTC) e o saldo for menor que 10.
     """
     if not user_id:
-        print("DEBUG: User ID nulo ao verificar créditos.")
         return 0
         
+    from datetime import datetime, timezone
+    hoje = datetime.now(timezone.utc).date()
+    
     doc_ref = db.collection("users_config").document(user_id)
     doc = doc_ref.get()
     
-    saldo = 10  # Cortesia inicial padrão
+    saldo = 10
+    last_usage_date = None
+    reset_necessario = False
+    
     if doc.exists:
         dados = doc.to_dict()
-        if "credits" in dados:
-            try:
-                # Conversão explícita para int
-                saldo = int(dados["credits"])
-            except (ValueError, TypeError):
-                saldo = 0
-        else:
-            # Inicializa campo se o documento existir mas sem 'credits'
-            doc_ref.set({"credits": saldo}, merge=True)
-    else:
-        # Se documento não existir, cria o nó e o campo
-        doc_ref.set({"credits": saldo}, merge=True)
+        last_usage_val = dados.get("last_usage_date") # Campo oficial para reset
         
-    print(f"DEBUG: User={user_id} | Creditos recuperados={saldo}")
+        # Converter dado do Firestore para date do Python
+        if last_usage_val:
+            try:
+                # Firestore Timestamps têm o método .date() no SDK Admin
+                if hasattr(last_usage_val, "date"):
+                    last_usage_date = last_usage_val.date()
+                else:
+                    # Fallback para string ISO
+                    last_usage_date = datetime.strptime(str(last_usage_val)[:10], "%Y-%m-%d").date()
+            except Exception:
+                last_usage_date = None
+
+        # Lógica de Reset: Se mudou o dia (ou nunca usou), restaurar cortesia diária (10 fichas)
+        if last_usage_date is None or hoje > last_usage_date:
+            reset_necessario = True
+            current_saldo = int(dados.get("credits", 0))
+            # Só resetamos se o saldo atual for menor que a cortesia de 10 (preserva créditos ganhos/pagos)
+            saldo = max(current_saldo, 10)
+            
+            # Atualizar banco com novo saldo e nova data de reset (convertida para datetime p/ o Firebase aceitar)
+            doc_ref.set({
+                "credits": saldo, 
+                "last_usage_date": datetime.combine(hoje, datetime.min.time(), tzinfo=timezone.utc)
+            }, merge=True)
+        else:
+            saldo = int(dados.get("credits", 10))
+    else:
+        # Documento não existe, inicializar com 10
+        reset_necessario = True
+        doc_ref.set({
+            "credits": saldo, 
+            "last_usage_date": datetime.combine(hoje, datetime.min.time(), tzinfo=timezone.utc)
+        }, merge=True)
+
+    print(f"[DEBUG] Data Atual UTC: {hoje} | Data Ultimo Uso: {last_usage_date} | Reset Necessário: {reset_necessario}")
     return saldo
 
 def consumir_saldo_creditos(user_id, quantidade=1):
