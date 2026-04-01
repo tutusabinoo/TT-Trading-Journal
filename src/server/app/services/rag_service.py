@@ -6,7 +6,8 @@ from langchain_google_genai import GoogleGenerativeAIEmbeddings, ChatGoogleGener
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 from app.core.config import settings
-from app.services.firebase_service import verificar_saldo_creditos, consumir_saldo_creditos, update_trade
+import pandas as pd
+from app.services.firebase_service import get_credit_balance, consume_credits, update_trade, get_trades
 
 def should_rebuild_index():
     index_file = os.path.join(settings.VECTOR_STORE_PATH, "index.faiss")
@@ -89,7 +90,7 @@ def recuperar_contexto_rag(query: str, k=3):
 
 def get_mentor_chat_response(user_query: str, trade_id: str, user_id: str) -> dict:
     """Gera resposta para o chat do mentor usando RAG."""
-    saldo = verificar_saldo_creditos(user_id)
+    saldo = get_credit_balance(user_id)
     if saldo <= 0:
         return {"success": False, "message": "Saldo de créditos insuficiente."}
 
@@ -100,11 +101,29 @@ def get_mentor_chat_response(user_query: str, trade_id: str, user_id: str) -> di
     # Recuperar contexto relevante do RAG
     contexto = recuperar_contexto_rag(user_query)
     
+    # --- Contexto do Usuário (Histórico) ---
+    trades = get_trades(user_id)
+    resumo_historico = "Nenhum trade registrado ainda."
+    if trades:
+        # Pega as últimas 5 lições aprendidas e performance geral
+        df = pd.DataFrame(trades)
+        wr = (df["resultado_r"] > 0).mean() * 100 if not df.empty else 0
+        total_r = df["resultado_r"].sum() if not df.empty else 0
+        
+        licoes = [t.get("licao_do_dia") for t in trades if t.get("licao_do_dia")]
+        ultimas_licoes = "\n".join(licoes[:5]) if licoes else "Nenhuma lição anotada."
+        
+        resumo_historico = (
+            f"Performance Geral: Win Rate {wr:.1f}%, Total Acumulado {total_r:.1f}R.\n"
+            f"Últimas Lições Aprendidas:\n{ultimas_licoes}"
+        )
+
     system_prompt = (
         "Você é o Mentor IA do TT Trading Journal, especialista em ICT 2022 e disciplina comportamental. "
-        "Use o contexto abaixo para fundamentar sua resposta, se relevante. "
-        "Seja objetivo e encorajador.\n\n"
-        f"Contexto: {contexto}"
+        "Use o contexto de conhecimento técnico (RAG) e o histórico do usuário abaixo para fundamentar sua resposta. "
+        "Seja objetivo, encorajador e cite lições passadas do usuário se forem relevantes para a dúvida atual.\n\n"
+        f"--- CONHECIMENTO TÉCNICO (RAG) ---\n{contexto}\n\n"
+        f"--- HISTÓRICO DO USUÁRIO ---\n{resumo_historico}"
     )
     
     try:

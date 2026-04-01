@@ -1,71 +1,119 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { Suspense, Component } from 'react';
-import type { ReactNode } from 'react';
-import Layout from './components/Layout';
-import LandingPage from './pages/LandingPage';
-import ContactPage from './pages/ContactPage';
-import LoginPage from './pages/LoginPage';
-
-class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
-  constructor(props: { children: ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="flex flex-col items-center justify-center min-h-screen bg-dark text-white p-6 text-center">
-          <h1 className="text-3xl font-bold mb-4">Algo deu errado.</h1>
-          <p className="text-gray-400 mb-6">Estamos trabalhando para corrigir isso.</p>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="px-6 py-3 bg-gradient-premium text-dark font-bold rounded-xl"
-          >
-            Recarregar Página
-          </button>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
-
+import Navbar from './components/Navbar.tsx';
+import Sidebar from './components/Sidebar';
 import { AuthProvider } from './contexts/AuthContext';
+import { UIProvider } from './contexts/UIContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import ErrorBoundary from './components/ErrorBoundary.tsx';
+import { useAuth } from './hooks/useAuth';
+
+
+// Pages
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const Execucao = lazy(() => import('./pages/Execucao'));
+const Historico = lazy(() => import('./pages/Historico'));
+const LancarTrade = lazy(() => import('./pages/LancarTrade'));
+const Educacional = lazy(() => import('./pages/Educacional'));
+
+const MentorPage = lazy(() => import('./pages/MentorPage'));
+const MentoriaPage = lazy(() => import('./pages/MentoriaPage'));
+
+
+const HodlerDashboard = lazy(() => import('./pages/HodlerDashboard'));
+
+const HodlerHistory = lazy(() => import('./pages/HodlerHistory'));
+const HodlerLaunch = lazy(() => import('./pages/HodlerLaunch'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+
+
+import { Outlet } from 'react-router-dom';
+
+const Layout = () => (
+  <div className="min-h-screen bg-[#0e1117] flex">
+    <Sidebar />
+    <div className="flex-1 ml-64 flex flex-col min-w-0">
+      <Navbar />
+      <main className="flex-1 pb-12">
+        <Outlet />
+      </main>
+    </div>
+  </div>
+);
+
+const PublicLayout = () => (
+  <div className="min-h-screen bg-[#0e1117] flex flex-col">
+    <Navbar />
+    <main className="flex-1">
+      <Outlet />
+    </main>
+  </div>
+);
+
+const AppRoutes = () => {
+  const { user } = useAuth();
+  
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#0e1117] flex items-center justify-center text-emerald-400 font-bold tracking-widest animate-pulse uppercase italic">Sincronizando Terminal...</div>}>
+      <Routes>
+        {/* Public Layout */}
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/contato" element={<ContactPage />} />
+          <Route path="/login" element={<LoginPage />} />
+        </Route>
+
+        {/* Dashboard / Protected Layout */}
+        <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+          {/* TRADER MODE ROUTES */}
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/execucao" element={<Execucao />} />
+          <Route path="/historico" element={<Historico />} />
+          <Route path="/lancar-trade" element={<LancarTrade />} />
+          <Route path="/educacional" element={<Educacional />} />
+          <Route path="/mentor" element={<MentorPage />} />
+          <Route 
+            path="/mentoria" 
+            element={
+              user?.email === 'arthursabino08@gmail.com' 
+                ? <MentoriaPage /> 
+                : <div className="p-20 text-center text-rose-500 font-bold uppercase italic tracking-widest">Acesso Negado: Apenas para Administradores.</div>
+            } 
+          />
+
+          {/* HODLER MODE ROUTES */}
+          <Route path="/hodler-dashboard" element={<HodlerDashboard />} />
+          <Route path="/hodler-history" element={<HodlerHistory />} />
+          <Route path="/hodler-launch" element={<HodlerLaunch />} />
+
+          {/* PLACEHOLDERS */}
+          <Route path="/biblioteca" element={<div className="p-20 text-center font-bold text-gray-700 uppercase italic tracking-widest">Biblioteca Técnica em Desenvolvimento...</div>} />
+          <Route path="/calendario" element={<div className="p-20 text-center font-bold text-gray-700 uppercase italic tracking-widest">Sincronizando Calendário Macro...</div>} />
+          <Route path="/settings" element={<SettingsPage />} />
+
+          <Route path="/hodler-settings" element={<div className="p-20 text-center font-bold text-blue-900 uppercase italic tracking-widest">Configurações Hodler...</div>} />
+        </Route>
+      </Routes>
+    </Suspense>
+  );
+};
 
 function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <Router>
-          <Suspense fallback={<div className="min-h-screen bg-dark flex items-center justify-center text-emerald-400">Carregando...</div>}>
-            <Routes>
-              <Route path="/" element={<Layout />}>
-                <Route index element={<LandingPage />} />
-                <Route path="contato" element={<ContactPage />} />
-                <Route path="login" element={<LoginPage />} />
-                <Route 
-                  path="dashboard" 
-                  element={
-                    <ProtectedRoute>
-                      <div className="text-center py-20 text-4xl font-bold text-gray-500">
-                        Dashboard em Desenvolvimento
-                      </div>
-                    </ProtectedRoute>
-                  } 
-                />
-              </Route>
-            </Routes>
-          </Suspense>
-        </Router>
+        <UIProvider>
+          <Router>
+            <AppRoutes />
+          </Router>
+        </UIProvider>
       </AuthProvider>
     </ErrorBoundary>
   );
 }
+
 
 export default App;
