@@ -1,4 +1,16 @@
 import streamlit as st
+import os
+
+def safe_image_loader(filename, **kwargs):
+    """
+    Carrega imagens de forma segura, garantindo compatibilidade entre sistemas 
+    opercionais e tratando arquivos ausentes.
+    """
+    path = os.path.join("pics", filename)
+    if os.path.exists(path):
+        st.image(path, **kwargs)
+    else:
+        st.warning(f"⚠️ Imagem não encontrada: {path}")
 
 def inject_landing_css():
     st.markdown("""
@@ -93,14 +105,14 @@ def show_vitrine():
     tab_ia1, tab_ia2 = st.tabs(["Arquitetura RAG", "Auditoria de Disciplina"])
     
     with tab_ia1:
-        st.image(r"C:\Users\Arthur\Documents\TT\TT-Trading-Journal\pics\IA1.png")
+        safe_image_loader("IA1.png")
         st.markdown("""
         **Tecnologia RAG (Retrieval-Augmented Generation):** Integracao direta com a base de conhecimento da mentoria. 
         A IA fundamenta respostas tecnicas citando conteudos especificos do material educacional.
         """)
         
     with tab_ia2:
-        st.image(r"C:\Users\Arthur\Documents\TT\TT-Trading-Journal\pics\IA2.png")
+        safe_image_loader("IA2.png")
         st.markdown("""
         **Validacao Algoritmica:** Auditoria automatizada de checklists operacionais. 
         Identificacao de criterios faltantes e desvios de execucao antes da entrada no mercado.
@@ -113,15 +125,15 @@ def show_vitrine():
     tab_d1, tab_d2, tab_d3, tab_d4 = st.tabs(["Metricas Institucionais", "Analise Temporal", "Mapeamento de Erros", "Exposicao e Risco"])
     
     with tab_d1:
-        st.image(r"C:\Users\Arthur\Documents\TT\TT-Trading-Journal\pics\dashboard1.png", use_container_width=True)
+        safe_image_loader("dashboard1.png", use_container_width=True)
     with tab_d2:
-        st.image(r"C:\Users\Arthur\Documents\TT\TT-Trading-Journal\pics\dashboard2.png", use_container_width=True)
+        safe_image_loader("dashboard2.png", use_container_width=True)
         st.write("Monitoramento de performance por periodo e janelas de liquidez.")
     with tab_d3:
-        st.image(r"C:\Users\Arthur\Documents\TT\TT-Trading-Journal\pics\dashboard3.png", use_container_width=True)
+        safe_image_loader("dashboard3.png", use_container_width=True)
         st.write("Identificacao automatica de comportamentos recorrentes e falhas operacionais.")
     with tab_d4:
-        st.image(r"C:\Users\Arthur\Documents\TT\TT-Trading-Journal\pics\dashboard4.png", use_container_width=True)
+        safe_image_loader("dashboard4.png", use_container_width=True)
         st.write("Gestao de drawdown e profit factor com atualizacao em tempo real.")
 
     st.markdown("---")
@@ -129,7 +141,7 @@ def show_vitrine():
     # Secao Area do Mentor
     col_mentor_img, col_mentor_txt = st.columns([2, 1])
     with col_mentor_img:
-        st.image(r"C:\Users\Arthur\Documents\TT\TT-Trading-Journal\pics\Areadomentor.png")
+        safe_image_loader("Areadomentor.png")
     with col_mentor_txt:
         st.markdown("### Painel Administrativo")
         st.markdown("""
@@ -148,7 +160,7 @@ def show_vitrine():
         Toda a estrutura necessaria para a evolucao do aluno dentro de um unico ecossistema.
         """)
     with col_edu_img:
-        st.image(r"C:\Users\Arthur\Documents\TT\TT-Trading-Journal\pics\Educacional1.png")
+        safe_image_loader("Educacional1.png")
 
     st.markdown("<br><br>", unsafe_allow_html=True)
     

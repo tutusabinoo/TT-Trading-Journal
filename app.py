@@ -156,10 +156,7 @@ def tela_login() -> None:
 def main() -> None:
     inject_dark_theme()
     
-    # --- TOP LEVEL NAVIGATION ---
-    if "app_section" not in st.session_state:
-        st.session_state.app_section = "Início"
-        
+    # --- LOGO GLOBAL (FIXO) ---
     st.sidebar.markdown(
         f'''
         <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; margin-bottom: 20px; padding: 10px 0;">
@@ -171,39 +168,42 @@ def main() -> None:
         ''', 
         unsafe_allow_html=True
     )
+    st.sidebar.divider()
     
-    section_icons = {
-        "Vitrine": ":material/storefront:",
-        "Contato": ":material/contact_support:",
-        "Acesso ao Sistema": ":material/login:"
-    }
+    # --- AUTHENTICATION STATE ---
+    if "autenticado" not in st.session_state:
+        st.session_state.autenticado = False
     
-    st.sidebar.markdown("### NAVEGAÇÃO")
-    
-    if st.sidebar.button("Início", use_container_width=True, type="primary" if st.session_state.app_section == "Vitrine" else "secondary"):
-        st.session_state.app_section = "Início"
-        st.rerun()
+    # --- NAVEGAÇÃO VITRINE (DESLOGADO) ---
+    if not st.session_state.get('autenticado', False):
+        if "app_section" not in st.session_state:
+            st.session_state.app_section = "Início"
         
-    if st.sidebar.button("Contato", use_container_width=True, type="primary" if st.session_state.app_section == "Contato" else "secondary"):
-        st.session_state.app_section = "Contato"
-        st.rerun()
+        st.sidebar.markdown("### NAVEGAÇÃO")
         
-    if st.sidebar.button("Acesso ao Sistema", use_container_width=True, type="primary" if st.session_state.app_section == "Acesso ao Sistema" else "secondary"):
-        st.session_state.app_section = "Acesso ao Sistema"
-        st.rerun()
+        if st.sidebar.button("Início", use_container_width=True, type="primary" if st.session_state.app_section == "Início" else "secondary"):
+            st.session_state.app_section = "Início"
+            st.rerun()
+            
+        if st.sidebar.button("Contato", use_container_width=True, type="primary" if st.session_state.app_section == "Contato" else "secondary"):
+            st.session_state.app_section = "Contato"
+            st.rerun()
+            
+        if st.sidebar.button("Acesso ao Sistema", use_container_width=True, type="primary" if st.session_state.app_section == "Acesso ao Sistema" else "secondary"):
+            st.session_state.app_section = "Acesso ao Sistema"
+            st.rerun()
 
-    # --- Render Sections ---
-    if st.session_state.app_section == "Início":
-        show_vitrine()
-        return
-    elif st.session_state.app_section == "Contato":
-        show_contato()
-        return
-    
-    # Se chegamos aqui, a seção é "Acesso ao Sistema"
-    if not st.session_state.get('autenticado', False) or 'user_id' not in st.session_state:
-        tela_login()
-        return
+        # Renderizar Seções da Vitrine
+        if st.session_state.app_section == "Início":
+            show_vitrine()
+            return
+        elif st.session_state.app_section == "Contato":
+            show_contato()
+            return
+        else:
+            # Seção de login
+            tela_login()
+            return
 
     if "is_admin" not in st.session_state or "user_name" not in st.session_state:
         user_config = buscar_config_firebase(st.session_state.get('user_id')) or {}
@@ -283,38 +283,7 @@ def main() -> None:
     
     st.markdown("---")
 
-    st.sidebar.markdown(
-    f'''
-    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; margin-bottom: 30px; padding: 10px 0;">
-        <img src="https://cdn-icons-png.flaticon.com/512/15753/15753726.png" width="55" style="filter: drop-shadow(0px 4px 10px rgba(0,255,163,0.3)); margin-bottom: 10px;">
-        <div style="line-height: 1.1;">
-            <span style="
-                display: block;
-                font-size: 1.8rem; 
-                font-weight: 800; 
-                background: linear-gradient(45deg, #00FFA3, #0075FF);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-                font-family: 'Inter', sans-serif;
-                letter-spacing: -1px;
-                text-transform: uppercase;
-            ">TT Trading</span>
-            <span style="
-                display: block;
-                font-size: 1.1rem; 
-                font-weight: 400; 
-                color: #a0aec0; 
-                font-family: 'Inter', sans-serif;
-                letter-spacing: 4px;
-                text-transform: uppercase;
-                margin-top: -5px;
-            ">Terminal</span>
-        </div>
-    </div>
-    ''', 
-    unsafe_allow_html=True
-)
-    st.sidebar.markdown("---")
+    # --- NAVEGAÇÃO INTERNA (LOGADO) ---
 
     # --- Gerenciamento de Sub-Contas (Firestore) ---
     accounts = get_all_accounts()
@@ -401,6 +370,12 @@ def main() -> None:
         st.sidebar.markdown("### :material/settings: GERENCIAR")
         if st.sidebar.button(":material/add_circle: Lançar Holds", use_container_width=True): st.session_state.current_page = "Lançar Holds"
         if st.sidebar.button(":material/tune: Configurações", use_container_width=True): st.session_state.current_page = "Configurações Hodler"
+
+    # Logout no final da Sidebar
+    st.sidebar.markdown("---")
+    if st.sidebar.button(":material/logout: Sair do Sistema", type="primary", use_container_width=True):
+        st.session_state.clear()
+        st.rerun()
 
     # --- Renderização das Páginas ---
     page = st.session_state.current_page
