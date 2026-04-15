@@ -167,3 +167,38 @@ def get_mentor_feedback(lesson_text: str, user_id: str, trade_id: str) -> dict:
         return {"success": True, "message": response.content}
     except Exception as e:
         return {"success": False, "message": f"Erro ao gerar feedback: {e}"}
+
+def get_period_insights(stats_payload: str, user_id: str) -> dict:
+    """Gera insights comportamentais e quantitativos sobre um período de trading."""
+    saldo = verificar_saldo_creditos(user_id)
+    if saldo <= 0:
+        return {"success": False, "message": "Saldo de créditos insuficiente para gerar insights."}
+
+    api_key = get_gemini_api_key()
+    if not api_key:
+        return {"success": False, "message": "⚠️ API Key não configurada."}
+        
+    system_prompt = (
+        "Você é um mentor quantitativo de trading de alta performance. Analise as estatísticas e tags dos trades do usuário no período fornecido. "
+        "Cruze os dados qualitativos (erros, sentimentos) com os quantitativos (MAE, MFE, RR Médio). "
+        "Dê um resumo direto e gere insights apontando correlações e vazamentos de performance. "
+        "Exemplo de tom e estrutura desejada: 'Nesse período, em todos os seus trades perdedores você marcou o sentimento Medo. "
+        "Seus trades vencedores pagaram até 5RR (MFE), mas seu RR Médio de saída foi de apenas 1.5R, mostrando que você está cortando lucros cedo.' "
+        "Seja brutalmente honesto, analítico e não use jargões motivacionais."
+    )
+    
+    try:
+        chat = ChatGoogleGenerativeAI(
+            model="gemini-2.0-flash-lite",
+            google_api_key=api_key,
+            temperature=0.3
+        )
+        
+        prompt = f"{system_prompt}\n\nEstatísticas do Período:\n{stats_payload}"
+        response = chat.invoke(prompt)
+        
+        consumir_saldo_creditos(user_id)
+        
+        return {"success": True, "message": response.content}
+    except Exception as e:
+        return {"success": False, "message": f"Erro ao gerar insights: {e}"}

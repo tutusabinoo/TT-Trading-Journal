@@ -11,7 +11,7 @@ from modules.database_manager import get_active_account, get_config, get_valor_r
 from sqlalchemy import select
 from modules.logic_utils import _parse_csv_trades, _fetch_backpack_fills
 from logic.calculator import compute_valor_risco_usd, get_accumulated_series, calculate_win_rate, calculate_expectancy, calculate_profit_factor, get_daily_pnl, calculate_max_drawdown, calculate_avg_mae_winners, calculate_avg_mfe_winners, calculate_avg_r_winners, calculate_avg_mfe_losers, calculate_exit_efficiency
-from modules.rag_system import get_mentor_feedback
+from modules.rag_system import get_mentor_feedback, get_period_insights
 
 MOTIVOS_STOP = ["", "Stop de jogo", "Erro técnico/de leitura", "Erro de disciplina"]
 ERROS_COMUNS = [
@@ -1319,7 +1319,6 @@ def show_dashboard() -> None:
     st.markdown("---")
     st.header("Erros, Ações e Stops")
     render_error_analysis(df, df_raw)
-    
     st.markdown("---")
     render_process_analysis(df)
     
@@ -1334,10 +1333,78 @@ def show_dashboard() -> None:
     render_trade_gallery(df)
 
     st.markdown("---")
-    pdf_bytes = generate_overview_pdf(df, df_raw, use_r, valor_risco, is_monthly, saldo_inicial_mes, period_label)
-    st.download_button(
-        label=":material/download: Baixar Relatório de Performance (PDF)",
-        data=pdf_bytes,
-        file_name=f"Relatorio_Overview_{datetime.now().strftime('%Y%m%d')}.pdf",
-        mime="application/pdf"
-    )
+    
+    col_pdf, col_ia = st.columns([1, 1])
+    
+    with col_pdf:
+        pdf_bytes = generate_overview_pdf(df, df_raw, use_r, valor_risco, is_monthly, saldo_inicial_mes, period_label)
+        st.download_button(
+            label=":material/download: Baixar Relatório de Performance (PDF)",
+            data=pdf_bytes,
+            file_name=f"Relatorio_Overview_{datetime.now().strftime('%Y%m%d')}.pdf",
+            mime="application/pdf",
+            use_container_width=True
+        )
+        
+    with col_ia:
+        if st.button(":material/psychology: Gerar Insights do Período (IA)", use_container_width=True):
+            with st.spinner("Analisando dados do período..."):
+                # Preparação do Payload Otimizado (Estrangulamento via Pandas)
+                winners = df[df["resultado_r"] > 0]
+                losers = df[df["resultado_r"] < 0]
+                
+                wr = calculate_win_rate(df, use_r, valor_risco)
+                pf = calculate_profit_factor(df, use_r, valor_risco)
+                exp = calculate_expectancy(df, use_r, valor_risco)
+                
+                avg_mfe_w = calculate_avg_mfe_winners(df)
+                avg_mae_w = calculate_avg_mae_winners(df)
+                avg_mfe_l = calculate_avg_mfe_losers(df)
+                avg_r_w = calculate_avg_r_winners(df)
+                avg_r_l = losers["resultado_r"].mean() if not losers.empty else 0
+                
+                def get_top_tags(sub_df, col_name, top_n=3):
+                    if col_name not in sub_df.columns: 
+                        return "Nenhum"
+                    # Filtrar nulos e brancos antes de contar
+                    valid_data = sub_df[sub_df[col_name].notna()]
+                    valid_data = valid_data[valid_data[col_name].astype(str).str.strip().isin(['nan', '', 'None']) == False]
+                    
+                    if valid_data.empty: 
+                        return "Nenhum"
+                    
+                    top = valid_data[col_name].value_counts().head(top_n).to_dict()
+                    return ", ".join([f"{k} ({v}x)" for k, v in top.items()])
+
+                payload_ia = f"""
+                PERÍODO: {period_label}
+                TOTAL TRADES: {len(df)}
+                WIN RATE: {wr:.1f}% | PROFIT FACTOR: {pf:.2f} | EXPECTÂNCIA: {exp:.2f}R
+
+                MÉTRICAS DE PREÇO (MÉDIAS):
+                - Vencedores: MFE {avg_mfe_w:.1f}R | MAE {avg_mae_w:.1f}R | RR Final {avg_r_w:.2f}R
+                - Perdedores: MFE {avg_mfe_l:.1f}R | RR Final {avg_r_l:.2f}R
+
+                ANÁLISE QUALITATIVA (TOP FREQUÊNCIA):
+                - Erros (Vencedores): {get_top_tags(winners, 'erro_comum')}
+                - Erros (Perdedores): {get_top_tags(losers, 'erro_comum')}
+                - Sentimentos: {get_top_tags(df, 'sentimento')}
+                - Motivos de Stop: {get_top_tags(df, 'motivo_stop')}
+                """
+                
+                user_id = st.session_state.get("user_id")
+                res = get_period_insights(payload_ia, user_id)
+                
+                if res["success"]:
+                    st.session_state["period_insights"] = res["message"]
+                else:
+                    st.error(res["message"])
+
+    # Exibição dos Insights
+    if "period_insights" in st.session_state:
+        st.markdown("")
+        with st.expander("🧠 Insights da IA para o Período", expanded=True):
+            st.write(st.session_state["period_insights"])
+            if st.button("Limpar Insights"):
+                del st.session_state["period_insights"]
+                st.rerun()
