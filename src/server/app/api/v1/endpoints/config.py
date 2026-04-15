@@ -28,7 +28,13 @@ async def get_my_config(user = Depends(get_current_user)):
     user_id = user.get("uid")
     config = get_user_config(user_id)
     if not config:
-        return {"nome": "Trader", "share_with_mentors": False, "rules": {}}
+        config = {}
+    
+    # Defaults
+    config.setdefault("nome", "Trader")
+    config.setdefault("share_with_mentors", False)
+    config.setdefault("rules", {})
+    
     return config
 
 @router.post("/me")

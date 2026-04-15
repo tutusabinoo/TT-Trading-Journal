@@ -21,44 +21,15 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useUI } from '../contexts/UIContext';
-import axios from 'axios';
-
+import { useAccounts } from '../contexts/AccountContext';
 
 const ADMIN_EMAIL = 'arthursabino08@gmail.com';
 
 const Sidebar = () => {
   const location = useLocation();
-  const { user, logout, token } = useAuth();
-  const { workMode, setWorkMode, activeAccountId, setActiveAccountId } = useUI();
-  const [accounts, setAccounts] = React.useState<any[]>([]);
-  const [loading, setLoading] = React.useState(false);
-
-  React.useEffect(() => {
-    if (user && token && workMode === 'TRADER') {
-      fetchAccounts();
-    }
-  }, [user, token, workMode]);
-
-  const fetchAccounts = async () => {
-    try {
-      setLoading(true);
-      const response = await axios.get('http://localhost:8000/api/v1/trades/accounts', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setAccounts(response.data);
-      
-      // Auto-select first account if none selected
-      if (response.data.length > 0 && !activeAccountId) {
-        setActiveAccountId(response.data[0].id);
-      }
-    } catch (error) {
-      console.error("Erro ao buscar contas:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const activeAccount = accounts.find(a => a.id === activeAccountId);
+  const { user, logout } = useAuth();
+  const { workMode, setWorkMode } = useUI();
+  const { accounts, activeAccount, activeAccountId, setActiveAccountId, loading } = useAccounts();
 
 
   const handleLogout = async () => {

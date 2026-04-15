@@ -101,15 +101,19 @@ const AppRoutes = () => {
   );
 };
 
+import { AccountProvider } from './contexts/AccountContext';
+
 function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <UIProvider>
-          <Router>
-            <AppRoutes />
-          </Router>
-        </UIProvider>
+        <AccountProvider>
+          <UIProvider>
+            <Router>
+              <AppRoutes />
+            </Router>
+          </UIProvider>
+        </AccountProvider>
       </AuthProvider>
     </ErrorBoundary>
   );

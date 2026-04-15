@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useAuth } from '../hooks/useAuth';
-import { useUI } from '../contexts/UIContext';
+import { useAccounts } from '../contexts/AccountContext';
 import { 
   History, 
   Search, 
@@ -9,12 +9,12 @@ import {
   ArrowDownRight,
   Calendar as CalcIcon,
   TrendingUp,
-
   AlertCircle,
   FileDown,
   Loader2,
   Trash2,
-  Edit3
+  Edit3,
+  X
 } from 'lucide-react';
 
 interface Trade {
@@ -27,16 +27,21 @@ interface Trade {
   erro_comum?: string;
   licao_do_dia?: string;
   acao?: string;
+  imagem_url?: string;
 }
 
 const Historico = () => {
   const { user, token } = useAuth();
-  const { activeAccountId } = useUI();
+  const { activeAccountId } = useAccounts();
   const [trades, setTrades] = useState<Trade[]>([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  
+  // Modal State
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!user || !token) return;
@@ -61,6 +66,35 @@ const Historico = () => {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const handleDeleteTrade = async (id: string) => {
+    if (!window.confirm("Deseja realmente excluir este trade?")) return;
+    try {
+      await axios.delete(`http://localhost:8000/api/v1/trades/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setTrades(trades.filter(t => t.id !== id));
+    } catch (error) {
+      console.error("Erro ao excluir trade:", error);
+      alert("Erro ao excluir trade.");
+    }
+  };
+
+  const handleUpdateTrade = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTrade) return;
+
+    try {
+      await axios.put(`http://localhost:8000/api/v1/trades/${editingTrade.id}`, editingTrade, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setIsEditModalOpen(false);
+      fetchData();
+    } catch (error) {
+      console.error("Erro ao atualizar trade:", error);
+      alert("Erro ao atualizar trade.");
+    }
+  };
 
   const handleExportPDF = async () => {
     if (!token) return;
@@ -173,7 +207,7 @@ const Historico = () => {
                   
                   <div className="flex flex-col">
                     <div className="flex items-center gap-3">
-                      <span className="text-xl font-bold text-white uppercase tracking-tighter italic leading-none">{trade.ativo.replace('_USDC_PERP', '')}</span>
+                      <span className="text-xl font-bold text-white uppercase tracking-tighter italic leading-none">{trade.ativo?.replace('_USDC_PERP', '')}</span>
                       <span className={`px-2 py-0.5 rounded-md text-[10px] font-black tracking-widest uppercase ${
                         trade.direcao === 'LONG' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'
                       }`}>
@@ -218,15 +252,32 @@ const Historico = () => {
                    <div className="flex flex-col items-end">
                       <span className="text-[10px] font-bold text-gray-700 uppercase mb-1 tracking-widest text-right">Métrica Técnica</span>
                       <span className={`text-3xl font-black italic tracking-tighter ${trade.resultado_r >= 0 ? 'text-[#39ff14] drop-shadow-[0_0_8px_rgba(57,255,20,0.2)]' : 'text-[#ff4040] drop-shadow-[0_0_8px_rgba(255,64,64,0.2)]'}`}>
-                        {trade.resultado_r > 0 ? '+' : ''}{trade.resultado_r.toFixed(2)}<small className="text-xs font-bold ml-0.5">R</small>
+                        {trade.resultado_r > 0 ? '+' : ''}{trade.resultado_r?.toFixed(2)}<small className="text-xs font-bold ml-0.5">R</small>
                       </span>
                    </div>
                    
                    <div className="flex items-center gap-2">
-                      <button className="p-3 bg-white/5 rounded-2xl text-gray-600 hover:text-emerald-400 hover:bg-emerald-400/10 transition-all border border-transparent hover:border-emerald-500/20">
+                      {trade.imagem_url && (
+                        <a 
+                          href={trade.imagem_url} 
+                          target="_blank" 
+                          rel="noreferrer"
+                          className="px-3 py-2 bg-[#3b82f6]/10 text-[#3b82f6] rounded-xl text-[10px] font-black uppercase tracking-widest border border-[#3b82f6]/20 hover:bg-[#3b82f6]/20 transition-all flex items-center gap-1 h-[40px] shadow-sm"
+                          title="Ver Print"
+                        >
+                          Print
+                        </a>
+                      )}
+                      <button 
+                        onClick={() => { setEditingTrade(trade); setIsEditModalOpen(true); }}
+                        className="p-3 bg-white/5 rounded-2xl text-gray-600 hover:text-emerald-400 hover:bg-emerald-400/10 transition-all border border-transparent hover:border-emerald-500/20"
+                      >
                         <Edit3 className="w-4 h-4" />
                       </button>
-                      <button className="p-3 bg-white/5 rounded-2xl text-gray-600 hover:text-rose-400 hover:bg-rose-400/10 transition-all border border-transparent hover:border-rose-500/20">
+                      <button 
+                        onClick={() => handleDeleteTrade(trade.id)}
+                        className="p-3 bg-white/5 rounded-2xl text-gray-600 hover:text-rose-400 hover:bg-rose-400/10 transition-all border border-transparent hover:border-rose-500/20"
+                      >
                         <Trash2 className="w-4 h-4" />
                       </button>
                    </div>
@@ -244,6 +295,64 @@ const Historico = () => {
           </div>
         )}
       </div>
+
+      {/* Edit Modal */}
+      {isEditModalOpen && editingTrade && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center px-4 bg-dark/80 backdrop-blur-sm animate-in fade-in duration-300">
+          <div className="bg-[#0e1117] w-full max-w-xl rounded-[32px] border border-white/10 shadow-2xl p-8 animate-in zoom-in-95 duration-300">
+            <div className="flex items-center justify-between mb-8">
+              <h2 className="text-2xl font-black text-white italic uppercase tracking-tighter">Editar Operação</h2>
+              <button 
+                onClick={() => setIsEditModalOpen(false)}
+                className="p-2 hover:bg-white/5 rounded-xl transition-all"
+              >
+                <X className="w-6 h-6 text-gray-500" />
+              </button>
+            </div>
+            
+            <form onSubmit={handleUpdateTrade} className="space-y-6">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest pl-1">Ativo</label>
+                  <input 
+                    type="text"
+                    value={editingTrade.ativo}
+                    onChange={(e) => setEditingTrade({...editingTrade, ativo: e.target.value})}
+                    className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 px-4 text-white font-bold outline-none focus:border-emerald-500/30"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest pl-1">Resultado (R)</label>
+                  <input 
+                    type="number"
+                    step="0.01"
+                    value={editingTrade.resultado_r}
+                    onChange={(e) => setEditingTrade({...editingTrade, resultado_r: parseFloat(e.target.value)})}
+                    className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 px-4 text-white font-bold outline-none focus:border-emerald-500/30"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest pl-1">Lição do Dia</label>
+                <textarea 
+                  value={editingTrade.licao_do_dia || ''}
+                  onChange={(e) => setEditingTrade({...editingTrade, licao_do_dia: e.target.value})}
+                  rows={3}
+                  className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 px-4 text-white font-medium outline-none focus:border-emerald-500/30 resize-none"
+                />
+              </div>
+
+              <button 
+                type="submit"
+                className="w-full py-4 bg-emerald-500 text-dark font-black uppercase text-xs tracking-widest rounded-2xl hover:bg-emerald-400 transition-all shadow-lg shadow-emerald-500/20"
+              >
+                Salvar Alterações
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

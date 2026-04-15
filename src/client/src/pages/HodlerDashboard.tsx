@@ -16,7 +16,8 @@ import {
   ArrowUpRight, 
   Coins,
   History,
-  Info
+  Info,
+  Scale
 } from 'lucide-react';
 
 import NeonStatCard from '../components/Dashboard/NeonStatCard';
@@ -47,12 +48,15 @@ const HodlerDashboard = () => {
 
   if (loading) return (
     <div className="flex h-[70vh] items-center justify-center">
-       <div className="text-blue-400 font-bold animate-pulse">CARREGANDO PORTFÓLIO...</div>
+       <div className="text-blue-400 font-bold animate-pulse uppercase tracking-widest italic flex flex-col items-center gap-4">
+         <Wallet className="w-12 h-12" />
+         Auditando Blockchain e Cotações e Tempo Real...
+       </div>
     </div>
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10 animate-in fade-in duration-500">
+    <div className="max-w-7xl mx-auto px-6 py-10 animate-in fade-in duration-500 pb-20">
       <div className="flex items-center gap-4 mb-10">
         <div className="p-3 bg-blue-500/10 rounded-2xl border border-blue-500/20">
           <Wallet className="w-8 h-8 text-blue-400" />
@@ -65,14 +69,14 @@ const HodlerDashboard = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
         <NeonStatCard 
-          label="Total Investido" 
-          value={`$${(data?.total_invested || 0).toLocaleString()}`} 
+          label="Patrimônio Atual (USD)" 
+          value={`$${(data?.patrimonio_atual_usd || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`} 
           icon={Coins} 
-          type="neutral"
-          subValue="Valor nominal de entrada"
+          type="positive"
+          subValue={`Total Investido: $${(data?.total_invested || 0).toLocaleString()}`}
         />
         <NeonStatCard 
-          label="Ativos Diferentes" 
+          label="Ativos Monitorados" 
           value={data?.asset_count || 0} 
           icon={PieIcon} 
           type="neutral"
@@ -80,21 +84,21 @@ const HodlerDashboard = () => {
         />
         <NeonStatCard 
           label="Status Geral" 
-          value="ATIVO" 
+          value="ON-CHAIN" 
           icon={ArrowUpRight} 
           type="positive"
-          subValue="Estratégia de acumulação"
+          subValue="Conectado com KuCoin API"
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
         {/* Allocation Chart */}
-        <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 relative overflow-hidden group">
+        <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 relative overflow-hidden group shadow-2xl">
            <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:opacity-10 transition-opacity">
               <PieIcon className="w-40 h-40 text-blue-400" />
            </div>
            
-           <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider flex items-center gap-2">
+           <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider flex items-center gap-2 italic">
               <PieIcon className="w-5 h-5 text-blue-400" /> 
               Alocação por Ativo (%)
            </h3>
@@ -118,8 +122,9 @@ const HodlerDashboard = () => {
                      ))}
                    </Pie>
                    <Tooltip 
-                     contentStyle={{ backgroundColor: '#1a1e23', border: 'none', borderRadius: '12px' }}
-                     itemStyle={{ color: '#fff' }}
+                     contentStyle={{ backgroundColor: '#1a1e23', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
+                     itemStyle={{ color: '#fff', fontSize: '12px' }}
+                     formatter={(value: any) => `$${Number(value).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`}
                    />
                    <Legend verticalAlign="bottom" height={36}/>
                  </PieChart>
@@ -134,8 +139,8 @@ const HodlerDashboard = () => {
         </div>
 
         {/* Recent Operation Table */}
-        <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8">
-           <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider flex items-center gap-2">
+        <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 shadow-2xl">
+           <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider flex items-center gap-2 italic">
               <History className="w-5 h-5 text-blue-400" /> 
               Posições Recentes
            </h3>
@@ -150,7 +155,7 @@ const HodlerDashboard = () => {
                         </div>
                         <div>
                            <div className="text-white font-bold">{h.ativo}</div>
-                           <div className="text-[10px] text-gray-500 uppercase font-bold tracking-widest">{h.data}</div>
+                           <div className="text-[10px] text-gray-500 uppercase font-bold tracking-widest">{new Date(h.data).toLocaleDateString('pt-BR')}</div>
                         </div>
                      </div>
                      <div className="text-right">
@@ -165,8 +170,64 @@ const HodlerDashboard = () => {
            </div>
         </div>
       </div>
+
+      {/* Visão de Rebalanceamento */}
+      <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 shadow-2xl overflow-hidden">
+        <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider flex items-center gap-2 italic">
+          <Scale className="w-5 h-5 text-blue-400" /> 
+          Visão de Rebalanceamento
+        </h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm text-gray-400 border-collapse">
+            <thead>
+              <tr className="bg-white/5 text-gray-300 border-y border-white/10 uppercase text-[10px] tracking-widest">
+                <th className="p-4 font-bold">Ativo</th>
+                <th className="p-4 font-bold text-right">Quantidade</th>
+                <th className="p-4 font-bold text-right">Preço Atual</th>
+                <th className="p-4 font-bold text-right">Valor USD</th>
+                <th className="p-4 font-bold text-right">% Real Atual</th>
+                <th className="p-4 font-bold text-right">Alvo Ideal (%)</th>
+                <th className="p-4 font-bold text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data?.distribution?.map((item: any, i: number) => {
+                const getStatusColor = (status: string) => {
+                  if (status === 'Overexposed') return 'bg-rose-500/20 text-rose-400 border-rose-500/30';
+                  if (status === 'Underexposed') return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
+                  return 'bg-white/5 text-gray-400 border-white/10';
+                };
+
+                return (
+                  <tr key={i} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
+                    <td className="p-4 font-bold text-white uppercase">{item.name}</td>
+                    <td className="p-4 text-right">{item.quantidade.toFixed(4)}</td>
+                    <td className="p-4 text-right">${item.preco_atual.toFixed(2)}</td>
+                    <td className="p-4 text-right font-bold text-blue-400 italic">${item.value.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                    <td className="p-4 text-right text-white font-black">{item.real_atual_pct.toFixed(1)}%</td>
+                    <td className="p-4 text-right">{item.alvo_ideal_pct.toFixed(1)}%</td>
+                    <td className="p-4 text-center">
+                      <span className={`px-3 py-1 rounded-md text-[10px] font-black uppercase tracking-widest border ${getStatusColor(item.status)}`}>
+                        {item.status}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+              {(!data?.distribution || data.distribution.length === 0) && (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-gray-600 italic">
+                    Nenhum ativo configurado ou saldo disponível. Verifique as configurações Hodler.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 };
 
 export default HodlerDashboard;
+

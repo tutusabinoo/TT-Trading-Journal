@@ -9,28 +9,32 @@ from app.core.config import settings
 # --- 1. ADMIN SDK ---
 if not firebase_admin._apps:
     service_account_filename = settings.FIREBASE_SERVICE_ACCOUNT_PATH
-    # Robustly find serviceAccountKey.json by looking at CWD and parents
-    current_search_path = os.getcwd()
+    
+    # Lista de locais para buscar o arquivo de credenciais
+    search_locations = [
+        service_account_filename, # Caminho direto (env ou default)
+        os.path.join(os.getcwd(), service_account_filename),
+        os.path.join(os.path.dirname(os.getcwd()), service_account_filename), # 1 nível acima do CWD
+        os.path.join(os.path.dirname(os.path.dirname(os.getcwd())), service_account_filename), # 2 níveis acima do CWD
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", service_account_filename) # Raiz a partir do arquivo
+    ]
+    
     found_path = None
-    
-    # Check current directory and up to 3 levels up
-    for _ in range(4):
-        test_path = os.path.join(current_search_path, service_account_filename)
-        if os.path.exists(test_path):
-            found_path = test_path
+    for path in search_locations:
+        if path and os.path.exists(path):
+            found_path = os.path.abspath(path)
             break
-        current_search_path = os.path.dirname(current_search_path)
-    
+            
     if found_path:
-        print(f"Found Firebase Service Account at: {found_path}")
+        print(f"✅ Firebase Service Account encontrado em: {found_path}")
         cred = credentials.Certificate(found_path)
         firebase_admin.initialize_app(cred)
     else:
         try:
-            print("Warning: serviceAccountKey.json not found, falling back to default initialization.")
+            print("⚠️ Aviso: serviceAccountKey.json não encontrado. Tentando inicialização padrão.")
             firebase_admin.initialize_app()
         except Exception as e:
-            print(f"Critical: Could not initialize Firebase Admin: {e}")
+            print(f"❌ Erro Crítico: Não foi possível inicializar Firebase Admin: {e}")
 
 db = firestore.client()
 
@@ -120,18 +124,37 @@ def get_user_config(user_id):
         return doc.to_dict()
     return None
 
+from datetime import datetime, timezone
+
 def get_credit_balance(user_id):
     if not user_id:
         return 0
     doc_ref = db.collection("users_config").document(user_id)
     doc = doc_ref.get()
-    saldo = 10
+    
+    today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    default_credits = 10
+    
     if doc.exists:
         dados = doc.to_dict()
-        saldo = int(dados.get("credits", 10))
+        last_reset = dados.get("last_credit_reset", "")
+        
+        if last_reset != today_utc:
+            # Novo dia, resetar créditos
+            doc_ref.update({
+                "credits": default_credits,
+                "last_credit_reset": today_utc
+            })
+            return default_credits
+        
+        return int(dados.get("credits", default_credits))
     else:
-        doc_ref.set({"credits": saldo}, merge=True)
-    return saldo
+        # Criar config inicial
+        doc_ref.set({
+            "credits": default_credits,
+            "last_credit_reset": today_utc
+        }, merge=True)
+        return default_credits
 
 def consume_credits(user_id, quantidade=1):
     doc_ref = db.collection("users_config").document(user_id)

@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from app.core.auth import get_current_user
-from app.services.firebase_service import save_trade, get_trades
+from app.services.firebase_service import save_trade, get_trades, update_trade, delete_trade
 from pydantic import BaseModel
 from datetime import date
 from typing import Optional
@@ -21,10 +21,22 @@ class TradeCreate(BaseModel):
     imagem_url: Optional[str] = None
     conta_id: Optional[str] = None
 
+class TradeUpdate(BaseModel):
+    ativo: Optional[str] = None
+    direcao: Optional[str] = None
+    setup: Optional[str] = None
+    resultado_r: Optional[float] = None
+    data: Optional[date] = None
+    erro_comum: Optional[str] = None
+    motivo_stop: Optional[str] = None
+    licao_do_dia: Optional[str] = None
+    imagem_url: Optional[str] = None
+    conta_id: Optional[str] = None
+
 @router.post("/")
 async def create_trade(trade: TradeCreate, user = Depends(get_current_user)):
     user_id = user.get("uid")
-    trade_data = trade.dict()
+    trade_data = trade.model_dump()
     trade_data["data"] = trade_data["data"].isoformat()
     
     # Lógica de Disciplina (Resolução de Ação Automática)
@@ -40,6 +52,20 @@ async def create_trade(trade: TradeCreate, user = Depends(get_current_user)):
     
     save_trade(user_id, trade_data)
     return {"status": "success", "message": "Trade adicionado com sucesso"}
+
+@router.put("/{trade_id}")
+async def edit_trade(trade_id: str, trade: TradeUpdate, user = Depends(get_current_user)):
+    trade_data = trade.model_dump(exclude_unset=True)
+    if "data" in trade_data and trade_data["data"]:
+        trade_data["data"] = trade_data["data"].isoformat()
+    
+    update_trade(trade_id, **trade_data)
+    return {"status": "success", "message": "Trade atualizado com sucesso"}
+
+@router.delete("/{trade_id}")
+async def remove_trade(trade_id: str, user = Depends(get_current_user)):
+    delete_trade(trade_id)
+    return {"status": "success", "message": "Trade excluído com sucesso"}
 
 @router.post("/import")
 async def import_trades(file: UploadFile = File(...), user = Depends(get_current_user)):

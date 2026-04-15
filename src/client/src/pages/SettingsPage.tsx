@@ -256,7 +256,7 @@ const SettingsPage = () => {
                 </p>
               </div>
 
-              {Object.entries(config.rules).map(([motivo, acao]) => (
+              {Object.entries(config.rules || {}).map(([motivo, acao]) => (
                 <div key={motivo} className="flex items-center justify-between p-4 bg-[#0e1117] border border-white/5 rounded-2xl group">
                   <div className="min-w-0">
                     <div className="text-xs font-black text-rose-400 uppercase italic tracking-widest">{motivo}</div>

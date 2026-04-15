@@ -8,7 +8,13 @@ app = FastAPI(
     openapi_url="/api/v1/openapi.json"
 )
 
-from app.api.v1.endpoints import mentor, dashboard, trades, hodler, reports, config
+from app.api.v1.endpoints.mentor import router as mentor_router
+from app.api.v1.endpoints.dashboard import router as dashboard_router
+from app.api.v1.endpoints.trades import router as trades_router
+from app.api.v1.endpoints.hodler import router as hodler_router
+from app.api.v1.endpoints.reports import router as reports_router
+from app.api.v1.endpoints.config import router as config_router
+from app.api.v1.endpoints.macro import router as macro_router
 
 # Set all CORS enabled origins
 app.add_middleware(
@@ -20,12 +26,13 @@ app.add_middleware(
 )
 
 # Include Routers
-app.include_router(mentor.router, prefix="/api/v1/mentor", tags=["mentor"])
-app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["dashboard"])
-app.include_router(trades.router, prefix="/api/v1/trades", tags=["trades"])
-app.include_router(hodler.router, prefix="/api/v1/hodler", tags=["hodler"])
-app.include_router(reports.router, prefix="/api/v1/reports", tags=["reports"])
-app.include_router(config.router, prefix="/api/v1/config", tags=["config"])
+app.include_router(mentor_router, prefix="/api/v1/mentor", tags=["mentor"])
+app.include_router(dashboard_router, prefix="/api/v1/dashboard", tags=["dashboard"])
+app.include_router(trades_router, prefix="/api/v1/trades", tags=["trades"])
+app.include_router(hodler_router, prefix="/api/v1/hodler", tags=["hodler"])
+app.include_router(reports_router, prefix="/api/v1/reports", tags=["reports"])
+app.include_router(config_router, prefix="/api/v1/config", tags=["config"])
+app.include_router(macro_router, prefix="/api/v1/macro", tags=["macro"])
 
 
 
