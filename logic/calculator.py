@@ -317,3 +317,59 @@ def get_daily_pnl(
     daily.columns = [DATA_COL, "pnl"]
     daily["dia_ganhou"] = daily["pnl"] > 0
     return daily
+def calculate_avg_mae_winners(df: pd.DataFrame) -> Optional[float]:
+    """Média do MAE apenas para trades vencedores (resultado_r > 0)."""
+    if df.empty or "mae" not in df.columns or RESULTADO_R_COL not in df.columns:
+        return None
+    winners = df[df[RESULTADO_R_COL] > 0]
+    if winners.empty:
+        return 0.0
+    res = winners["mae"].dropna().mean()
+    return float(res) if pd.notna(res) else None
+
+
+def calculate_avg_mfe_winners(df: pd.DataFrame) -> Optional[float]:
+    """Média do MFE apenas para trades vencedores (resultado_r > 0)."""
+    if df.empty or "mfe" not in df.columns or RESULTADO_R_COL not in df.columns:
+        return None
+    winners = df[df[RESULTADO_R_COL] > 0]
+    if winners.empty:
+        return 0.0
+    res = winners["mfe"].dropna().mean()
+    return float(res) if pd.notna(res) else None
+
+
+def calculate_avg_r_winners(df: pd.DataFrame) -> Optional[float]:
+    """Média do Resultado RR para trades vencedores (resultado_r > 0)."""
+    if df.empty or RESULTADO_R_COL not in df.columns:
+        return None
+    winners = df[df[RESULTADO_R_COL] > 0]
+    if winners.empty:
+        return 0.0
+    res = winners[RESULTADO_R_COL].dropna().mean()
+    return float(res) if pd.notna(res) else None
+
+
+def calculate_avg_mfe_losers(df: pd.DataFrame) -> Optional[float]:
+    """Média do MFE para trades perdedores (resultado_r < 0)."""
+    if df.empty or "mfe" not in df.columns or RESULTADO_R_COL not in df.columns:
+        return None
+    losers = df[df[RESULTADO_R_COL] < 0]
+    if losers.empty:
+        return 0.0
+    res = losers["mfe"].dropna().mean()
+    return float(res) if pd.notna(res) else None
+
+
+def calculate_exit_efficiency(df: pd.DataFrame) -> Optional[float]:
+    """Resultado R Médio / MFE Médio (focado em trades ganhadores)."""
+    if df.empty or "mfe" not in df.columns or RESULTADO_R_COL not in df.columns:
+        return None
+    winners = df[df[RESULTADO_R_COL] > 0]
+    if winners.empty:
+        return 0.0
+    mfe_avg = winners["mfe"].dropna().mean()
+    r_avg = winners[RESULTADO_R_COL].dropna().mean()
+    if pd.isna(mfe_avg) or mfe_avg == 0:
+        return None
+    return float(r_avg / mfe_avg)

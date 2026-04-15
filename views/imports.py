@@ -70,8 +70,46 @@ def show_imports() -> None:
                 motivo_stop = st.selectbox("Motivo do Stop", options=[""] + MOTIVOS_STOP)
             with col8:
                 erro_comum = st.selectbox("Erro Comum", options=[""] + ERROS_COMUNS)
+            
+            st.markdown("---")
+            st.markdown("##### Métricas de Preço")
+            col_m1, col_m2 = st.columns(2)
+            with col_m1:
+                mfe = st.number_input("MFE (Max Run-up em RR)", value=0.0, step=0.1, format="%.1f", help="Máximo que o trade pagou em RR antes de fechar.")
+            with col_m2:
+                mae = st.number_input(
+                    "MAE (Max Drawdown)", 
+                    value=0.0, 
+                    step=0.1, 
+                    format="%.1f", 
+                    help="Recuo máximo contra a entrada (Apenas para trades vencedores)."
+                )
+
+            st.markdown("---")
+            st.markdown("##### Psicologia e Processo")
+            col_p1, col_p2 = st.columns(2)
+            with col_p1:
+                sentimento = st.selectbox("Sentimento", ["Normal", "Ganância", "Vingança", "Medo", "Hesitação", "Excesso de Confiança"])
+            with col_p2:
+                checklist_score = st.number_input("Checklist Operacional (1-8)", min_value=1, max_value=8, value=1)
+
             licao_do_dia = st.text_area("Lição / Observação do Trade")
-            imagem_url = st.text_input("Link da imagem/print (opcional)")
+            
+            # Lógica de obrigatoriedade dinâmica
+            print_req_config = config.print_obrigatorio if hasattr(config, 'print_obrigatorio') else "Não"
+            is_required = False
+            if print_req_config == "Sim":
+                is_required = True
+            elif print_req_config == "Apenas nos trades perdedores" and pnl_bruto < 0:
+                is_required = True
+            
+            label_print = "Link da imagem/print"
+            if is_required:
+                label_print += " * (Obrigatório)"
+            else:
+                label_print += " (opcional)"
+                
+            imagem_url = st.text_input(label_print, help=f"Obrigatoriedade baseada na configuração: {print_req_config}")
 
             col_b1, col_b2, col_b3 = st.columns([1, 1, 1])
             with col_b2:
@@ -81,6 +119,15 @@ def show_imports() -> None:
             if not ativo:
                 st.error("O campo **Ativo** é obrigatório.")
             else:
+                # Validação de Print Obrigatório
+                print_req_config = config.print_obrigatorio if hasattr(config, 'print_obrigatorio') else "Não"
+                if print_req_config == "Sim" and not imagem_url.strip():
+                    st.error("O print do trade é obrigatório conforme suas configurações operacionais.")
+                    st.stop()
+                if print_req_config == "Apenas nos trades perdedores" and pnl_bruto < 0 and not imagem_url.strip():
+                    st.error("O print do trade é obrigatório para trades perdedores conforme suas configurações operacionais.")
+                    st.stop()
+
                 try:
                     user_id = st.session_state.get('user_id')
                     active_account = get_active_account()
@@ -122,7 +169,11 @@ def show_imports() -> None:
                             importado_csv=0,
                             pnl_bruto=pnl_bruto,
                             taxas_fees=taxas_fees,
-                            resultado_financeiro=resultado_financeiro_liquido
+                            resultado_financeiro=resultado_financeiro_liquido,
+                            mfe=float(mfe),
+                            mae=float(mae) if (pnl_bruto > 0 and float(mae) > 0) else None,
+                            sentimento=sentimento,
+                            checklist_score=int(checklist_score)
                         )
                         salvar_trade_firebase(user_id, novo_trade)
                         st.success(f"Trade de {ativo} guardado!")

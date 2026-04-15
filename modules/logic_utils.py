@@ -111,7 +111,11 @@ def _parse_csv_trades(uploaded_file, valor_risco_conta_ativa: float) -> list[dic
             "resultado_r": float(resultado_r),
             "status_be": "BE" if -0.2 <= resultado_r <= 0.2 else None,
             "importado_csv": 1,
-            "resultado_financeiro": float(lucro_liquido)
+            "resultado_financeiro": float(lucro_liquido),
+            "mae": 0.0,
+            "mfe": 0.0,
+            "sentimento": None,
+            "checklist_score": 0
         })
     return rows
 
