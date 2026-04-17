@@ -951,6 +951,70 @@ def render_time_analysis(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: 
     st.markdown("<br>", unsafe_allow_html=True)
 
 
+def render_session_analysis(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: float | None = None) -> None:
+    """Performance por Sessão Operacional com cores condicionais."""
+    if valor_risco_usd is None:
+        valor_risco_usd = get_valor_risco_usd()
+        
+    if df.empty:
+        return
+        
+    st.subheader("Performance por Sessão")
+    
+    # Filtro: Exibir apenas sessões definidas
+    df_sess = df.copy()
+    if "session" not in df_sess.columns:
+        return # Nada para exibir se a coluna não existir
+        
+    # Filtrar sessões que não são Ásia, Europa ou NY
+    valid_sessions = ["Ásia", "Europa", "Nova York (NY)"]
+    df_sess = df_sess[df_sess["session"].isin(valid_sessions)]
+    
+    if df_sess.empty:
+        return
+
+    col_pnl = "resultado_r" if use_r else "resultado_financeiro"
+    if not use_r and col_pnl not in df_sess.columns:
+        df_sess[col_pnl] = df_sess["resultado_r"] * valor_risco_usd
+
+    y_label = "PnL (R)" if use_r else "PnL (USD)"
+
+    # Agrupamento e Reindex para garantir Eixo X estático
+    valid_sessions = ["Ásia", "Europa", "Nova York (NY)"]
+    grouped_sess = df_sess.groupby("session")[col_pnl].sum().reset_index()
+    
+    # Transformar em índice e reindexar para incluir todas as sessões válidas
+    grouped_sess = grouped_sess.set_index("session").reindex(valid_sessions).fillna(0.0).reset_index()
+    
+    # Ordenação lógica das sessões
+    grouped_sess["session"] = pd.Categorical(grouped_sess["session"], categories=valid_sessions, ordered=True)
+    grouped_sess = grouped_sess.sort_values("session").reset_index(drop=True)
+    
+    fig_sess = px.bar(
+        grouped_sess, 
+        x="session", 
+        y=col_pnl, 
+        labels={"session": "Sessão", col_pnl: y_label},
+        title="PnL por Sessão Operacional", 
+        text_auto=".1f",
+        color_discrete_sequence=["#60B4FF"],
+        category_orders={"session": valid_sessions}
+    )
+    
+    fig_sess.update_layout(
+        template="plotly_dark", 
+        margin=dict(l=10, r=10, t=40, b=10),
+        xaxis=dict(showgrid=False, title=""),
+        yaxis=dict(showgrid=False, title=y_label),
+        paper_bgcolor='rgba(0,0,0,0)',
+        plot_bgcolor='rgba(0,0,0,0)',
+        showlegend=False
+    )
+    
+    st.plotly_chart(fig_sess, use_container_width=True, config={'displayModeBar': False})
+    st.markdown("<br>", unsafe_allow_html=True)
+
+
 def render_process_analysis(df: pd.DataFrame) -> None:
     """Seção de Análise de Processo: Métricas de Preço e Sentimento."""
     
@@ -1326,6 +1390,7 @@ def show_dashboard() -> None:
     st.header("Performance por Dias e Ativos")
     
     render_time_analysis(df, use_r=use_r, valor_risco_usd=valor_risco)
+    render_session_analysis(df, use_r=use_r, valor_risco_usd=valor_risco)
     st.markdown("<br>", unsafe_allow_html=True)
     render_profitable_assets(df, use_r=use_r, valor_risco_usd=valor_risco)
         

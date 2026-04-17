@@ -43,6 +43,7 @@ def generate_history_pdf(df: pd.DataFrame) -> bytes:
         ("Data", "Data", 16),
         ("ativo", "Ativo", 15),
         ("tipo", "Dir.", 8),
+        ("session", "Sessão", 15),
         ("setup", "Setup", 15),
         ("resultado_r", "Res(R)", 12),
         ("mfe", "MFE", 10),
@@ -198,7 +199,7 @@ def show_history() -> None:
     df_show["Ação"] = df_show["acao"].fillna("")
 
     display_cols = [
-        "data", "ativo", "tipo", "setup",
+        "data", "ativo", "tipo", "session", "setup",
         "resultado_r", "resultado_financeiro", "mfe", "mae", "sentimento", "checklist_score",
         "motivo_stop", "Ação", "erro_comum", "licao_do_dia", "imagem_url"
     ]
@@ -213,6 +214,7 @@ def show_history() -> None:
         "data": "Data",
         "ativo": "Ativo",
         "tipo": "Direção",
+        "session": "Sessão",
         "setup": "Setup utilizado",
         "resultado_financeiro": "Resultado ($)",
         "resultado_r": "Resultado (RR)",
@@ -247,6 +249,7 @@ def show_history() -> None:
 
     column_config = {
         "Data": st.column_config.DateColumn("Data", format="DD/MM/YYYY"),
+        "Sessão": st.column_config.SelectboxColumn("Sessão", options=["Ásia", "Europa", "Nova York (NY)"]),
         col_motivo: st.column_config.SelectboxColumn("Motivo Stop", options=MOTIVOS_STOP),
         col_erro: st.column_config.SelectboxColumn("Erro Comum", options=ERROS_COMUNS),
         col_licao: st.column_config.TextColumn("Lição", width="medium"),
@@ -327,8 +330,9 @@ def show_history() -> None:
                         update_trade(
                             tid,
                             setup=row.get(rename_map["setup"]) or None,
+                            session=row.get(rename_map["session"]) or None,
                             mfe=safe_float(row.get(rename_map["mfe"])),
-                            mae=mae_val,
+                            mae=safe_float(row.get(rename_map["mae"])),
                             sentimento=str(sent_val),
                             checklist_score=safe_int(row.get(rename_map["checklist_score"])),
                             erro_comum=erro_val or None,

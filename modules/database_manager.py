@@ -159,6 +159,11 @@ def load_trades_df(conta_id: str = None, target_user_id: str = None) -> pd.DataF
     else:
         df["sentimento"] = df["sentimento"].fillna("Não Registrado")
 
+    if "session" not in df.columns:
+        df["session"] = None
+    else:
+        df["session"] = df["session"].fillna(None)
+
     if "data" in df.columns:
         df["data"] = pd.to_datetime(df["data"]).dt.date
     if "ativo" in df.columns:

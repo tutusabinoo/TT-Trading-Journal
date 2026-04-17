@@ -70,6 +70,12 @@ def show_imports() -> None:
                 motivo_stop = st.selectbox("Motivo do Stop", options=[""] + MOTIVOS_STOP)
             with col8:
                 erro_comum = st.selectbox("Erro Comum", options=[""] + ERROS_COMUNS)
+            with col9:
+                session = st.selectbox(
+                    "Sessão", 
+                    options=["Ásia", "Europa", "Nova York (NY)"],
+                    help="Ásia: 20:00 - 04:00 (BRT)\n\nEuropa: 04:00 - 12:00 (BRT)\n\nNova York (NY): 09:00 - 17:00 (BRT)"
+                )
             
             st.markdown("---")
             st.markdown("##### Métricas de Preço")
@@ -172,6 +178,7 @@ def show_imports() -> None:
                             resultado_financeiro=resultado_financeiro_liquido,
                             mfe=float(mfe),
                             mae=float(mae) if (pnl_bruto > 0 and float(mae) > 0) else None,
+                            session=session,
                             sentimento=sentimento,
                             checklist_score=int(checklist_score)
                         )
