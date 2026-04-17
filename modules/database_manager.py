@@ -216,16 +216,22 @@ def get_mentors_list() -> list:
 
 
 def update_trade(trade_id: str, **kwargs) -> bool:
+    user_id = st.session_state.get('user_id')
+    if not user_id:
+        return False
     try:
-        atualizar_trade_firebase(trade_id, kwargs)
+        atualizar_trade_firebase(user_id, trade_id, kwargs)
         return True
     except Exception as e:
         print(f"Erro ao atualizar trade: {e}")
         return False
 
 def delete_trade(trade_id: str) -> bool:
+    user_id = st.session_state.get('user_id')
+    if not user_id:
+        return False
     try:
-        deletar_trade_firebase(trade_id)
+        deletar_trade_firebase(user_id, trade_id)
         return True
     except Exception as e:
         print(f"Erro ao deletar trade: {e}")

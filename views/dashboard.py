@@ -1168,7 +1168,7 @@ def show_dashboard() -> None:
     with col_v1:
         use_r_str = st.radio(
             "Visualização de Valores",
-            ["Acumulado em R (recomendado)", "Acumulado em USD"],
+            ["Acumulado em R", "Acumulado em USD"],
             horizontal=True,
         )
         use_r = "R" in use_r_str

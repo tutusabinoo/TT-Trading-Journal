@@ -97,13 +97,13 @@ def deletar_sub_account_firebase(account_id):
     db.collection("sub_accounts").document(account_id).delete()
 
 def salvar_trade_firebase(user_id, dados_dict):
-    """Salva um novo trade vinculado ao UID do usuário e à sub_conta"""
+    """Salva um novo trade vinculado à sub_conta dentro da subcoleção do usuário (/users/{uid}/trades)"""
     dados_dict["user_id"] = user_id
-    db.collection("trades").add(dados_dict)
+    db.collection("users").document(user_id).collection("trades").add(dados_dict)
 
 def buscar_trades_firebase(user_id, sub_account_id=None):
-    """Busca os trades do usuário logado. Se sub_account_id for fornecido, filtra por ele."""
-    query = db.collection("trades").where(filter=FieldFilter("user_id", "==", user_id))
+    """Busca os trades da subcoleção do usuário logado. Se sub_account_id for fornecido, filtra por ele."""
+    query = db.collection("users").document(user_id).collection("trades")
     if sub_account_id:
         query = query.where(filter=FieldFilter("conta_id", "==", sub_account_id))
         
@@ -115,13 +115,13 @@ def buscar_trades_firebase(user_id, sub_account_id=None):
         trades_list.append(t_dict)
     return trades_list
 
-def atualizar_trade_firebase(trade_id, dados_dict):
-    """Atualiza um trade existente pelo seu ID de documento (doc.id)"""
-    db.collection("trades").document(trade_id).update(dados_dict)
+def atualizar_trade_firebase(user_id, trade_id, dados_dict):
+    """Atualiza um trade existente na subcoleção do usuário"""
+    db.collection("users").document(user_id).collection("trades").document(trade_id).update(dados_dict)
 
-def deletar_trade_firebase(trade_id):
-    """Exclui um trade específico"""
-    db.collection("trades").document(trade_id).delete()
+def deletar_trade_firebase(user_id, trade_id):
+    """Exclui um trade específico da subcoleção do usuário"""
+    db.collection("users").document(user_id).collection("trades").document(trade_id).delete()
 
 def salvar_config_firebase(user_id, config_dict):
     """Salva ou atualiza as configurações globais do usuário (Ex: Banca e Risco)"""
