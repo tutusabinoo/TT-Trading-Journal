@@ -95,7 +95,7 @@ def inject_landing_css():
 def show_vitrine():
     inject_landing_css()
     
-    st.markdown('<div class="landing-header">O Terminal de Performance para Trades</div>', unsafe_allow_html=True)
+    st.markdown('<div class="landing-header">O Terminal de Performance para Traders</div>', unsafe_allow_html=True)
     st.markdown('<div class="landing-subtitle">Software especializado para auditoria tecnica e gestao escalavel trading.</div>', unsafe_allow_html=True)
     
     st.markdown("<br>", unsafe_allow_html=True)
