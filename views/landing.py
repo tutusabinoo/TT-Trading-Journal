@@ -165,28 +165,5 @@ def show_vitrine():
     st.markdown("<br><br>", unsafe_allow_html=True)
     
     if st.button("Comecar Agora", type="primary", use_container_width=True):
-        st.session_state.app_section = "Acesso ao Sistema"
+        st.session_state.app_section = "Login"
         st.rerun()
-
-def show_contato():
-    inject_landing_css()
-    
-    st.header("Contato e Parcerias")
-    
-    st.markdown("**E-mail Profissional**")
-    st.markdown("[arthursabino08@gmail.com](mailto:arthursabino08@gmail.com)")
-    
-    st.markdown("<br>", unsafe_allow_html=True)
-    
-    st.markdown("**Perfil Profissional**")
-    st.markdown("""
-    Idealizador do **TT Trading Terminal**, apaixonado por tecnologia e mercados financeiros. 
-    Minha missão é democratizar ferramentas profissionais de trading através da inteligência de dados e IA.
-    """)
-    
-    st.markdown("<br>", unsafe_allow_html=True)
-    st.link_button("Conectar no LinkedIn", "https://www.linkedin.com/in/arthur-vasconcelos-a10603263/", type="primary", use_container_width=True)
-
-    st.markdown("<br><br>", unsafe_allow_html=True)
-    st.divider()
-    st.caption("Desenvolvido por Arthur Sabino 2026")

@@ -19,7 +19,7 @@ from views.dashboard import show_dashboard
 from views.history import show_history
 from views.imports import show_imports
 from views.accounts import show_accounts
-from views.landing import show_vitrine, show_contato
+from views.landing import show_vitrine
 
 st.set_page_config(
     page_title="TT Trading Terminal",
@@ -200,20 +200,13 @@ def main() -> None:
             st.session_state.app_section = "Início"
             st.rerun()
             
-        if st.sidebar.button("Contato", use_container_width=True, type="primary" if st.session_state.app_section == "Contato" else "secondary"):
-            st.session_state.app_section = "Contato"
-            st.rerun()
-            
-        if st.sidebar.button("Acesso ao Sistema", use_container_width=True, type="primary" if st.session_state.app_section == "Acesso ao Sistema" else "secondary"):
-            st.session_state.app_section = "Acesso ao Sistema"
+        if st.sidebar.button("Login", use_container_width=True, type="primary" if st.session_state.app_section == "Login" else "secondary"):
+            st.session_state.app_section = "Login"
             st.rerun()
 
         # Renderizar Seções da Vitrine
         if st.session_state.app_section == "Início":
             show_vitrine()
-            return
-        elif st.session_state.app_section == "Contato":
-            show_contato()
             return
         else:
             # Seção de login
