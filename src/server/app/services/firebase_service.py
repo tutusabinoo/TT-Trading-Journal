@@ -6,6 +6,16 @@ import secrets
 from google.cloud.firestore_v1.base_query import FieldFilter
 from app.core.config import settings
 
+# Monkeypatch para Bypass temporário de validação SSL no ambiente local
+import ssl
+try:
+    _create_unverified_https_context = ssl._create_unverified_context
+except AttributeError:
+    pass
+else:
+    ssl._create_default_https_context = _create_unverified_https_context
+
+
 # --- 1. ADMIN SDK ---
 if not firebase_admin._apps:
     service_account_filename = settings.FIREBASE_SERVICE_ACCOUNT_PATH
@@ -71,12 +81,12 @@ def send_password_reset_email(email: str):
     auth.send_password_reset_email(email)
 
 def save_sub_account(user_id, account_dict):
-    account_dict["user_id"] = user_id
-    _, doc_ref = db.collection("sub_accounts").add(account_dict)
+    # Salva na subcoleção hierárquica para SaaS Mode
+    _, doc_ref = db.collection("users").document(user_id).collection("sub_accounts").add(account_dict)
     return doc_ref.id
 
 def get_sub_accounts(user_id):
-    accounts_ref = db.collection("sub_accounts").where(filter=FieldFilter("user_id", "==", user_id)).stream()
+    accounts_ref = db.collection("users").document(user_id).collection("sub_accounts").stream()
     accounts_list = []
     for doc in accounts_ref:
         a_dict = doc.to_dict()
@@ -84,22 +94,22 @@ def get_sub_accounts(user_id):
         accounts_list.append(a_dict)
     return accounts_list
 
-def update_sub_account(account_id, account_dict):
-    db.collection("sub_accounts").document(account_id).update(account_dict)
+def update_sub_account(user_id, account_id, account_dict):
+    db.collection("users").document(user_id).collection("sub_accounts").document(account_id).update(account_dict)
 
-def delete_sub_account(account_id):
-    db.collection("sub_accounts").document(account_id).delete()
+def delete_sub_account(user_id, account_id):
+    db.collection("users").document(user_id).collection("sub_accounts").document(account_id).delete()
 
 def save_trade(user_id, dados_dict):
-    dados_dict["user_id"] = user_id
-    db.collection("trades").add(dados_dict)
+    db.collection("users").document(user_id).collection("trades").add(dados_dict)
 
 def get_trades(user_id, sub_account_id=None):
-    query = db.collection("trades").where(filter=FieldFilter("user_id", "==", user_id))
+    query = db.collection("users").document(user_id).collection("trades")
+    
     if sub_account_id:
         query = query.where(filter=FieldFilter("conta_id", "==", sub_account_id))
         
-    trades_ref = query.stream()
+    trades_ref = query.order_by("data", direction=firestore.Query.DESCENDING).stream()
     trades_list = []
     for doc in trades_ref:
         t_dict = doc.to_dict()
@@ -107,12 +117,12 @@ def get_trades(user_id, sub_account_id=None):
         trades_list.append(t_dict)
     return trades_list
 
-def update_trade(trade_id, **kwargs):
+def update_trade(user_id, trade_id, **kwargs):
     """Auxiliary function for updates"""
-    db.collection("trades").document(trade_id).update(kwargs)
+    db.collection("users").document(user_id).collection("trades").document(trade_id).update(kwargs)
 
-def delete_trade(trade_id):
-    db.collection("trades").document(trade_id).delete()
+def delete_trade(user_id, trade_id):
+    db.collection("users").document(user_id).collection("trades").document(trade_id).delete()
 
 def save_user_config(user_id, config_dict):
     db.collection("users_config").document(user_id).set(config_dict, merge=True)

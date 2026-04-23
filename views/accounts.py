@@ -44,6 +44,14 @@ def show_accounts() -> None:
                         format="%.1f"
                     )
                     
+                    novo_print = st.radio(
+                        "O envio do print dos trades deve ser obrigatório?",
+                        options=["Sim", "Não", "Apenas nos trades perdedores"],
+                        index=["Sim", "Não", "Apenas nos trades perdedores"].index(acc.print_obrigatorio) if hasattr(acc, 'print_obrigatorio') else 1,
+                        horizontal=True,
+                        help="Define se o link da imagem será exigido ao lançar um trade manualmente."
+                    )
+                    
                     st.markdown("""
                         <style>
                         div[data-testid="stForm"] > div > div > div > div > div:nth-child(2) > div:nth-child(1) button {
@@ -68,7 +76,7 @@ def show_accounts() -> None:
                         submitted_update = st.form_submit_button("Atualizar Conta", type="primary")
 
                     if submitted_update:
-                        save_account_config(acc.id, novo_nome, nova_banca, novo_risco)
+                        save_account_config(acc.id, novo_nome, nova_banca, novo_risco, novo_print)
                         st.success("Conta atualizada com sucesso.")
                         time.sleep(0.5)
                         st.rerun()
@@ -88,6 +96,12 @@ def show_accounts() -> None:
         nome_new = st.text_input("Nome da Conta (ex: Mesa Prop 1, Conta Pessoal)")
         banca_new = st.number_input("Tamanho da Banca Inicial (USD)", min_value=10.0, value=10000.0, step=500.0, format="%.2f")
         risco_new = st.number_input("% de Risco Inicial por Trade", min_value=0.1, max_value=100.0, value=1.0, step=0.1, format="%.1f")
+        print_new = st.radio(
+            "O envio do print dos trades deve ser obrigatório? (Configuração Inicial)",
+            options=["Sim", "Não", "Apenas nos trades perdedores"],
+            index=1,
+            horizontal=True
+        )
         
         submitted_new = st.form_submit_button("Criar Conta", type="primary")
         
@@ -95,7 +109,7 @@ def show_accounts() -> None:
             if not nome_new.strip():
                 st.error("Por favor, informe um nome para a conta.")
             else:
-                novo_id = create_account(nome_new.strip(), banca_new, risco_new)
+                novo_id = create_account(nome_new.strip(), banca_new, risco_new, print_new)
                 st.session_state.active_account_id = novo_id  # Auto seleciona a nova conta
                 st.success("Conta criada com sucesso!")
                 time.sleep(0.5)

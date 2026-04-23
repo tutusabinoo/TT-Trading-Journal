@@ -30,7 +30,7 @@ def _filter_trades(trades, sub_account_id=None, start_date=None, end_date=None):
     return df
 
 
-def get_dashboard_summary(user_id: str, sub_account_id: str = None, start_date: str = None, end_date: str = None):
+def get_dashboard_summary(user_id: str, sub_account_id: str = None, start_date: str = None, end_date: str = None, use_r: bool = True):
     trades = get_trades(user_id)
     df = _filter_trades(trades, sub_account_id, start_date, end_date)
     
@@ -56,14 +56,19 @@ def get_dashboard_summary(user_id: str, sub_account_id: str = None, start_date: 
         else:
             valor_risco = float(accounts[0].get("valor_risco_usd", 100.0))
 
-    total_r = df["resultado_r"].sum()
-    avg_r = total_r / len(df) if len(df) > 0 else 0
+    if not use_r:
+        df["resultado_financeiro"] = df["resultado_r"] * valor_risco
+        total_r = df["resultado_financeiro"].sum()
+        avg_r = total_r / len(df) if len(df) > 0 else 0
+    else:
+        total_r = df["resultado_r"].sum()
+        avg_r = total_r / len(df) if len(df) > 0 else 0
 
     return {
-        "win_rate": calculate_win_rate(df, use_r=True, valor_risco_usd=valor_risco),
-        "profit_factor": calculate_profit_factor(df, use_r=True, valor_risco_usd=valor_risco),
-        "expectancy": calculate_expectancy(df, use_r=True, valor_risco_usd=valor_risco),
-        "max_drawdown": calculate_max_drawdown(df, use_r=True, valor_risco_usd=valor_risco),
+        "win_rate": calculate_win_rate(df, use_r=use_r, valor_risco_usd=valor_risco),
+        "profit_factor": calculate_profit_factor(df, use_r=use_r, valor_risco_usd=valor_risco),
+        "expectancy": calculate_expectancy(df, use_r=use_r, valor_risco_usd=valor_risco),
+        "max_drawdown": calculate_max_drawdown(df, use_r=use_r, valor_risco_usd=valor_risco),
         "total_trades": len(df),
         "avg_r": float(avg_r),
         "total_r": float(total_r),
@@ -72,15 +77,30 @@ def get_dashboard_summary(user_id: str, sub_account_id: str = None, start_date: 
     }
 
 
-def get_performance_analytics(user_id: str, sub_account_id: str = None, start_date: str = None, end_date: str = None):
+def get_performance_analytics(user_id: str, sub_account_id: str = None, start_date: str = None, end_date: str = None, use_r: bool = True):
     trades = get_trades(user_id)
     df = _filter_trades(trades, sub_account_id, start_date, end_date)
     
     if df.empty:
         return {"by_asset": [], "by_day": [], "by_setup": [], "errors_freq": [], "stops_freq": []}
+
+    accounts = get_sub_accounts(user_id)
+    valor_risco = 100.0
+    if accounts:
+        if sub_account_id:
+            acc = next((a for a in accounts if a.get("id") == sub_account_id), accounts[0])
+            valor_risco = float(acc.get("valor_risco_usd", 100.0))
+        else:
+            valor_risco = float(accounts[0].get("valor_risco_usd", 100.0))
+
+    target_col = "resultado_r"
+    if not use_r:
+        df["resultado_financeiro"] = df["resultado_r"] * valor_risco
+        target_col = "resultado_financeiro"
     
-    # Performance by Asset (PnL in R)
-    by_asset = df.groupby('ativo')['resultado_r'].sum().sort_values(ascending=False).reset_index()
+    # Performance by Asset (PnL in R or USD)
+    by_asset = df.groupby('ativo')[target_col].sum().sort_values(ascending=False).reset_index()
+    by_asset.rename(columns={target_col: "resultado_r"}, inplace=True) # mantém contrato pro frontend (resultado_r na resposta do json vai ser USD se use_r false)
     
     # Performance by Day of Week
     df['dia_semana'] = df['data'].dt.day_name()
@@ -90,10 +110,12 @@ def get_performance_analytics(user_id: str, sub_account_id: str = None, start_da
     }
     df['dia_semana_pt'] = df['dia_semana'].map(dias_map)
     ordem_dias = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
-    by_day = df.groupby('dia_semana_pt')['resultado_r'].sum().reindex(ordem_dias).fillna(0).reset_index()
+    by_day = df.groupby('dia_semana_pt')[target_col].sum().reindex(ordem_dias).fillna(0).reset_index()
+    by_day.rename(columns={target_col: "resultado_r"}, inplace=True)
 
     # Performance by Setup
-    by_setup = df.groupby('setup')['resultado_r'].sum().sort_values(ascending=False).reset_index()
+    by_setup = df.groupby('setup')[target_col].sum().sort_values(ascending=False).reset_index()
+    by_setup.rename(columns={target_col: "resultado_r"}, inplace=True)
     
     # Error Analysis (Frequency)
     df_err = df[df['erro_comum'].notna() & (df['erro_comum'] != "")]
@@ -114,22 +136,46 @@ def get_performance_analytics(user_id: str, sub_account_id: str = None, start_da
     }
 
 
-def get_equity_curve(user_id: str, sub_account_id: str = None, start_date: str = None, end_date: str = None):
+def get_equity_curve(user_id: str, sub_account_id: str = None, start_date: str = None, end_date: str = None, use_r: bool = True):
     trades = get_trades(user_id)
     df = _filter_trades(trades, sub_account_id, start_date, end_date)
     
     if df.empty:
         return []
     
-    series = get_accumulated_series(df, use_r=True)
+    accounts = get_sub_accounts(user_id)
+    valor_risco = 100.0
+    if accounts:
+        if sub_account_id:
+            acc = next((a for a in accounts if a.get("id") == sub_account_id), accounts[0])
+            valor_risco = float(acc.get("valor_risco_usd", 100.0))
+        else:
+            valor_risco = float(accounts[0].get("valor_risco_usd", 100.0))
+
+    series = get_accumulated_series(df, use_r=use_r, valor_risco_usd=valor_risco)
     series['data'] = series['data'].apply(lambda x: x.isoformat() if hasattr(x, 'isoformat') else str(x))
     return series.to_dict(orient="records")
 
-def get_user_trades(user_id: str, limit: int = 50, sub_account_id: str = None):
+def get_user_trades(user_id: str, limit: int = 50, sub_account_id: str = None, use_r: bool = True):
     trades = get_trades(user_id)
     if sub_account_id:
         trades = [t for t in trades if t.get("conta_id") == sub_account_id]
         
+    accounts = get_sub_accounts(user_id)
+    valor_risco = 100.0
+    if accounts:
+        if sub_account_id:
+            acc = next((a for a in accounts if a.get("id") == sub_account_id), accounts[0])
+            valor_risco = float(acc.get("valor_risco_usd", 100.0))
+        else:
+            valor_risco = float(accounts[0].get("valor_risco_usd", 100.0))
+
+    if not use_r:
+        for t in trades:
+            raw_r = t.get("resultado_r")
+            if raw_r is not None:
+                t["resultado_financeiro"] = float(raw_r) * valor_risco
+
     trades.sort(key=lambda x: x.get('data', ''), reverse=True)
     return trades[:limit]
 

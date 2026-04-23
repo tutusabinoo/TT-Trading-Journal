@@ -56,6 +56,6 @@ async def create_account(acc: SubAccountCreate, user = Depends(get_current_user)
 
 @router.delete("/accounts/{account_id}")
 async def remove_account(account_id: str, user = Depends(get_current_user)):
-    # Basic security check would be needed to ensure account belongs to user
-    delete_sub_account(account_id)
+    user_id = user.get("uid")
+    delete_sub_account(user_id, account_id)
     return {"status": "success"}

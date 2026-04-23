@@ -1,16 +1,17 @@
 import streamlit as st
 import pandas as pd
+import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from fpdf import FPDF
 
 from database.models import Trade
 from modules.database_manager import get_active_account, get_config, get_valor_risco_usd, save_account_config, create_account, get_all_accounts, load_trades_df, update_trade, delete_trade, _import_csv_to_db, get_db_session
 from sqlalchemy import select
 from modules.logic_utils import _parse_csv_trades, _fetch_backpack_fills
-from logic.calculator import compute_valor_risco_usd, get_accumulated_series, calculate_win_rate, calculate_expectancy, calculate_profit_factor, get_daily_pnl, calculate_max_drawdown
-from modules.rag_system import get_mentor_feedback
+from logic.calculator import compute_valor_risco_usd, get_accumulated_series, calculate_win_rate, calculate_expectancy, calculate_profit_factor, get_daily_pnl, calculate_max_drawdown, calculate_avg_mae_winners, calculate_avg_mfe_winners, calculate_avg_r_winners, calculate_avg_mfe_losers, calculate_exit_efficiency
+from modules.rag_system import get_mentor_feedback, get_period_insights
 
 MOTIVOS_STOP = ["", "Stop de jogo", "Erro técnico/de leitura", "Erro de disciplina"]
 ERROS_COMUNS = [
@@ -129,7 +130,7 @@ def render_execucao_tab():
                 st.caption("Insira os valores para calcular.")
     st.markdown("---")
     st.caption("Nota: Os cálculos de alavancagem visam manter seu prejuízo limitado ao Risco Fixo, independente da margem usada.")
-def generate_overview_pdf(df: pd.DataFrame, df_raw: pd.DataFrame, use_r: bool, valor_risco: float, is_monthly: bool, saldo_inicial: float, nome_mes: str) -> bytes:
+def generate_overview_pdf(df: pd.DataFrame, df_raw: pd.DataFrame, use_r: bool, valor_risco: float, is_monthly: bool, saldo_inicial: float, period_label: str) -> bytes:
     """Gera PDF de Visão Geral corrigindo erro de espaço horizontal."""
     pdf = FPDF(orientation="P", unit="mm", format="A4")
     pdf.set_margins(15, 15, 15) # Margens explícitas para evitar erros de cálculo
@@ -137,7 +138,7 @@ def generate_overview_pdf(df: pd.DataFrame, df_raw: pd.DataFrame, use_r: bool, v
     
     # --- Cabeçalho ---
     pdf.set_font("helvetica", "B", 16)
-    pdf.cell(0, 10, f"Relatorio de Performance - {nome_mes}", 0, 1, "C")
+    pdf.cell(0, 10, f"Relatorio de Performance - {period_label}", 0, 1, "C")
     pdf.set_font("helvetica", "", 10)
     pdf.cell(0, 8, f"Gerado em: {datetime.now().strftime('%d/%m/%Y %H:%M')}", 0, 1, "R")
     pdf.ln(5)
@@ -182,27 +183,85 @@ def generate_overview_pdf(df: pd.DataFrame, df_raw: pd.DataFrame, use_r: bool, v
         pdf.cell(50, 8, value, 0, 1)
     pdf.ln(5)
 
-    # --- Tabelas de Erros e Stops (Largura Fixa 180mm total) ---
-    col_label_w = 100
+    # --- NOVA SEÇÃO: Métricas de Processo e Preço ---
+    pdf.set_font("helvetica", "B", 12)
+    pdf.cell(0, 10, "Metricas de Processo e Preco", 0, 1, "L")
+    pdf.set_font("helvetica", "", 10)
+    
+    avg_mfe_w = calculate_avg_mfe_winners(df)
+    avg_r_w = calculate_avg_r_winners(df)
+    avg_mfe_l = calculate_avg_mfe_losers(df)
+    avg_mae_w = calculate_avg_mae_winners(df)
+    
+    pdf.cell(60, 8, "MFE Medio (Vencedores):", 0, 0)
+    pdf.cell(30, 8, f"{avg_mfe_w:.1f}R" if avg_mfe_w is not None else "--", 0, 0)
+    pdf.cell(60, 8, "RR Medio (Vencedores):", 0, 0)
+    pdf.cell(30, 8, f"{avg_r_w:.1f}R" if avg_r_w is not None else "--", 0, 1)
+    
+    pdf.cell(60, 8, "MFE Medio (Perdedores):", 0, 0)
+    pdf.cell(30, 8, f"{avg_mfe_l:.1f}R" if avg_mfe_l is not None else "--", 0, 0)
+    pdf.cell(60, 8, "MAE Medio (Vencedores):", 0, 0)
+    pdf.cell(30, 8, f"{avg_mae_w:.1f}%" if avg_mae_w is not None else "--", 0, 1)
+    pdf.ln(5)
+
+    # Tabelas de Sentimento e Checklist
+    col_label_w = 60
     col_val_w = 30
+    
+    # Sentimento
+    pdf.set_font("helvetica", "B", 10)
+    pdf.cell(col_label_w, 8, "Sentimento", 1, 0, "C")
+    pdf.cell(col_val_w, 8, "Freq.", 1, 1, "C")
+    pdf.set_font("helvetica", "", 10)
+    
+    df_sent = df[df["sentimento"].notna()]
+    df_sent = df_sent[(df_sent["sentimento"].astype(str).str.strip() != "") & (df_sent["sentimento"] != "Não Registrado")]
+    if not df_sent.empty:
+        sent_counts = df_sent["sentimento"].value_counts().reset_index()
+        for _, r in sent_counts.iterrows():
+            pdf.cell(col_label_w, 8, str(r["sentimento"]), 1, 0, "L")
+            pdf.cell(col_val_w, 8, f"{r['count']} trades", 1, 1, "C")
+    else:
+        pdf.cell(col_label_w + col_val_w, 8, "Sem dados de sentimento", 1, 1, "C")
+    pdf.ln(5)
+
+    # Checklist
+    pdf.set_font("helvetica", "B", 10)
+    pdf.cell(col_label_w, 8, "Score Checklist", 1, 0, "C")
+    pdf.cell(col_val_w, 8, "RR Acumulado", 1, 1, "C")
+    pdf.set_font("helvetica", "", 10)
+    
+    df_check = df[df["checklist_score"].notna() & (df["checklist_score"] > 0)]
+    if not df_check.empty:
+        check_grouped = df_check.groupby("checklist_score")["resultado_r"].sum().reset_index()
+        for _, r in check_grouped.iterrows():
+            pdf.cell(col_label_w, 8, f"Score {int(r['checklist_score'])}", 1, 0, "L")
+            pdf.cell(col_val_w, 8, f"{r['resultado_r']:.2f}R", 1, 1, "C")
+    else:
+        pdf.cell(col_label_w + col_val_w, 8, "Sem dados de checklist", 1, 1, "C")
+    pdf.ln(5)
+
+    # --- Tabelas de Erros e Stops (Largura Fixa 180mm total) ---
+    col_label_w_err = 100
+    col_val_w_err = 30
     
     pdf.set_font("helvetica", "B", 12)
     pdf.cell(0, 10, "Analise de Erros", 0, 1, "L")
     
     # Erros Comuns
     pdf.set_font("helvetica", "B", 10)
-    pdf.cell(col_label_w, 8, "Erro Comum", 1, 0, "C")
-    pdf.cell(col_val_w, 8, "Freq.", 1, 1, "C")
+    pdf.cell(col_label_w_err, 8, "Erro Comum", 1, 0, "C")
+    pdf.cell(col_val_w_err, 8, "Freq.", 1, 1, "C")
     pdf.set_font("helvetica", "", 10)
     
     df_err = df[df["erro_comum"].notna() & (df["erro_comum"].astype(str).str.strip() != "")]
     if not df_err.empty:
         err_counts = df_err["erro_comum"].value_counts().head(5).reset_index()
         for _, row in err_counts.iterrows():
-            pdf.cell(col_label_w, 8, str(row["erro_comum"])[:50], 1, 0, "L")
-            pdf.cell(col_val_w, 8, str(row["count"]), 1, 1, "C")
+            pdf.cell(col_label_w_err, 8, str(row["erro_comum"])[:50], 1, 0, "L")
+            pdf.cell(col_val_w_err, 8, str(row["count"]), 1, 1, "C")
     else:
-        pdf.cell(col_label_w + col_val_w, 8, "Nenhum erro registrado", 1, 1, "C")
+        pdf.cell(col_label_w_err + col_val_w_err, 8, "Nenhum erro registrado", 1, 1, "C")
     pdf.ln(5)
 
     # Motivos de Stop
@@ -210,18 +269,18 @@ def generate_overview_pdf(df: pd.DataFrame, df_raw: pd.DataFrame, use_r: bool, v
     pdf.cell(0, 10, "Analise de Motivos de Stop", 0, 1, "L")
     
     pdf.set_font("helvetica", "B", 10)
-    pdf.cell(col_label_w, 8, "Motivo", 1, 0, "C")
-    pdf.cell(col_val_w, 8, "Freq.", 1, 1, "C")
+    pdf.cell(col_label_w_err, 8, "Motivo", 1, 0, "C")
+    pdf.cell(col_val_w_err, 8, "Freq.", 1, 1, "C")
     pdf.set_font("helvetica", "", 10)
     
     df_stop = df[df["motivo_stop"].notna() & (df["motivo_stop"].astype(str).str.strip() != "")]
     if not df_stop.empty:
         stop_counts = df_stop["motivo_stop"].value_counts().head(5).reset_index()
         for _, row in stop_counts.iterrows():
-            pdf.cell(col_label_w, 8, str(row["motivo_stop"])[:50], 1, 0, "L")
-            pdf.cell(col_val_w, 8, str(row["count"]), 1, 1, "C")
+            pdf.cell(col_label_w_err, 8, str(row["motivo_stop"])[:50], 1, 0, "L")
+            pdf.cell(col_val_w_err, 8, str(row["count"]), 1, 1, "C")
     else:
-        pdf.cell(col_label_w + col_val_w, 8, "Nenhum motivo de stop registrado", 1, 1, "C")
+        pdf.cell(col_label_w_err + col_val_w_err, 8, "Nenhum motivo de stop registrado", 1, 1, "C")
     pdf.ln(5)
 
     # --- Ações Pendentes (Blindagem contra KeyError) ---
@@ -250,7 +309,8 @@ def generate_overview_pdf(df: pd.DataFrame, df_raw: pd.DataFrame, use_r: bool, v
     else:
         for _, row in df_filtrado.iterrows():
             data_str = pd.to_datetime(row['data']).strftime("%d/%m") if pd.notna(row['data']) else "??"
-            txt = f"[{data_str}] {row.get('ativo', 'Trade')}: {row['acao']}"
+            ativo_val = str(row.get('ativo', 'Trade')).replace("_USDC_PERP", "")
+            txt = f"[{data_str}] {ativo_val}: {row['acao']}"
             pdf.multi_cell(180, 6, txt, border=1, align="L")
             pdf.ln(1)
 
@@ -266,8 +326,70 @@ def generate_overview_pdf(df: pd.DataFrame, df_raw: pd.DataFrame, use_r: bool, v
     df_ativos = df.groupby("ativo")["resultado_r"].sum().sort_values(ascending=False).head(5).reset_index()
     for _, row in df_ativos.iterrows():
         val = f"{row['resultado_r']:.2f} R" if use_r else format_currency(row['resultado_r'] * valor_risco)
-        pdf.cell(80, 8, str(row["ativo"]), 1, 0, "L")
+        ativo_val = str(row["ativo"]).replace("_USDC_PERP", "")
+        pdf.cell(80, 8, ativo_val, 1, 0, "L")
         pdf.cell(50, 8, val, 1, 1, "C")
+
+    # --- NOVA SEÇÃO: Notas e Lições do Período ---
+    pdf.add_page()
+    pdf.set_font("helvetica", "B", 14)
+    # Título centralizado ou lateral
+    tit_lic = "Notas e Licoes do Periodo"
+    try: tit_lic = "Notas e Lições do Período".encode('latin-1', 'replace').decode('latin-1')
+    except: pass
+    pdf.cell(0, 10, tit_lic, 0, 1, "L")
+    pdf.ln(2)
+
+    df_lic = df[df["licao_do_dia"].notna()].copy()
+    df_lic = df_lic[df_lic["licao_do_dia"].astype(str).str.strip() != ""]
+    
+    if not df_lic.empty:
+        # Limpeza de dados (conforme solicitado: NaN ou - -> "")
+        df_lic = df_lic.fillna("")
+        df_lic = df_lic.replace("-", "")
+        
+        # Usando a mesma lógica de construção de tabela do Histórico para evitar sobreposição
+        pdf.set_font("helvetica", "", 9)
+        
+        lab_lic = "Lição (Aprendizado)"
+        try: lab_lic = "Lição (Aprendizado)".encode('latin-1', 'replace').decode('latin-1')
+        except: pass
+
+        # Larguras: Data (25), Ativo (30), Lição (135) = 190mm total
+        # Removido borders_layout para evitar AttributeError em certas versões do fpdf2
+        with pdf.table(
+            col_widths=(25, 30, 135),
+            text_align=("CENTER", "CENTER", "LEFT"),
+            v_align="TOP",
+            line_height=7,
+            first_row_as_headings=True,
+            cell_fill_color=245,
+            cell_fill_mode="ROWS",
+            padding=2
+        ) as table:
+            # Header Row
+            header = table.row()
+            header.cell("Data")
+            header.cell("Ativo")
+            header.cell(lab_lic)
+            
+            # Data Rows
+            for _, r in df_lic.iterrows():
+                try:
+                    val_data = r["data"]
+                    d_str = pd.to_datetime(val_data).strftime("%d/%m") if pd.notna(val_data) and str(val_data) != "" else ""
+                except:
+                    d_str = ""
+                    
+                ativo_nome = str(r.get("ativo", ""))
+                licao_txt = str(r.get("licao_do_dia", "")).strip()
+
+                row = table.row()
+                row.cell(d_str)
+                row.cell(ativo_nome)
+                row.cell(licao_txt)
+    else:
+        pdf.cell(0, 8, "Nenhuma licao registrada no periodo filtrado.", 0, 1, "L")
 
     return bytes(pdf.output())
 def render_summary_cards(
@@ -760,7 +882,7 @@ def render_error_analysis(df: pd.DataFrame, df_global: pd.DataFrame) -> None:
                         with st.chat_message("assistant", avatar=":material/smart_toy:"):
                              st.write(feedback_atual)
                     else:
-                        if st.button("💡 Sugestão do Mentor", key=f"btn_mentor_{tid}"):
+                        if st.button("Sugestão do Mentor", key=f"btn_mentor_{tid}"):
                             with st.spinner("O Mentor está analisando sua lição..."):
                                 user_id = st.session_state.get("user_id")
                                 res = get_mentor_feedback(licao_texto, user_id, tid)
@@ -826,6 +948,177 @@ def render_time_analysis(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: 
     )
     
     st.plotly_chart(fig_dia, use_container_width=True, config={'displayModeBar': False})
+    st.markdown("<br>", unsafe_allow_html=True)
+
+
+def render_session_analysis(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: float | None = None) -> None:
+    """Performance por Sessão Operacional com cores condicionais."""
+    if valor_risco_usd is None:
+        valor_risco_usd = get_valor_risco_usd()
+        
+    if df.empty:
+        return
+        
+    st.subheader("Performance por Sessão")
+    
+    # Filtro: Exibir apenas sessões definidas
+    df_sess = df.copy()
+    if "session" not in df_sess.columns:
+        return # Nada para exibir se a coluna não existir
+        
+    # Filtrar sessões que não são Ásia, Europa ou NY
+    valid_sessions = ["Ásia", "Europa", "Nova York (NY)"]
+    df_sess = df_sess[df_sess["session"].isin(valid_sessions)]
+    
+    if df_sess.empty:
+        return
+
+    col_pnl = "resultado_r" if use_r else "resultado_financeiro"
+    if not use_r and col_pnl not in df_sess.columns:
+        df_sess[col_pnl] = df_sess["resultado_r"] * valor_risco_usd
+
+    y_label = "PnL (R)" if use_r else "PnL (USD)"
+
+    # Agrupamento e Reindex para garantir Eixo X estático
+    valid_sessions = ["Ásia", "Europa", "Nova York (NY)"]
+    grouped_sess = df_sess.groupby("session")[col_pnl].sum().reset_index()
+    
+    # Transformar em índice e reindexar para incluir todas as sessões válidas
+    grouped_sess = grouped_sess.set_index("session").reindex(valid_sessions).fillna(0.0).reset_index()
+    
+    # Ordenação lógica das sessões
+    grouped_sess["session"] = pd.Categorical(grouped_sess["session"], categories=valid_sessions, ordered=True)
+    grouped_sess = grouped_sess.sort_values("session").reset_index(drop=True)
+    
+    fig_sess = px.bar(
+        grouped_sess, 
+        x="session", 
+        y=col_pnl, 
+        labels={"session": "Sessão", col_pnl: y_label},
+        title="PnL por Sessão Operacional", 
+        text_auto=".1f",
+        color_discrete_sequence=["#60B4FF"],
+        category_orders={"session": valid_sessions}
+    )
+    
+    fig_sess.update_layout(
+        template="plotly_dark", 
+        margin=dict(l=10, r=10, t=40, b=10),
+        xaxis=dict(showgrid=False, title=""),
+        yaxis=dict(showgrid=False, title=y_label),
+        paper_bgcolor='rgba(0,0,0,0)',
+        plot_bgcolor='rgba(0,0,0,0)',
+        showlegend=False
+    )
+    
+    st.plotly_chart(fig_sess, use_container_width=True, config={'displayModeBar': False})
+    st.markdown("<br>", unsafe_allow_html=True)
+
+
+def render_process_analysis(df: pd.DataFrame) -> None:
+    """Seção de Análise de Processo: Métricas de Preço e Sentimento."""
+    
+    # --- DEFESA DE UI (GARANTIRA QUE COLUNAS EXISTAM) ---
+    for col in ["mfe", "mae", "checklist_score"]:
+        if col not in df.columns:
+            df[col] = 0.0
+    if "sentimento" not in df.columns:
+        df["sentimento"] = "Normal"
+
+    st.header("Métricas de Preço e Sentimento")
+    
+    col_m1, col_m2, col_m3 = st.columns(3)
+    
+    avg_mfe_w = calculate_avg_mfe_winners(df)
+    avg_r_w = calculate_avg_r_winners(df)
+    avg_mfe_l = calculate_avg_mfe_losers(df)
+    avg_mae_w = calculate_avg_mae_winners(df)
+    
+    with col_m1:
+        # Bloco MFE Vencedores
+        with st.container(border=True):
+            st.markdown("**MFE Vencedores**")
+            c1, c2 = st.columns(2)
+            c1.metric("MFE Médio", f"{avg_mfe_w:.1f}R" if avg_mfe_w is not None else "N/A")
+            c2.metric("RR Médio", f"{avg_r_w:.1f}R" if avg_r_w is not None else "N/A")
+            st.caption("Potencial Max vs Lucro Real")
+            
+    with col_m2:
+        # Bloco MFE Perdedores
+        with st.container(border=True):
+            st.markdown("**MFE Perdedores**")
+            st.metric("MFE Médio", f"{avg_mfe_l:.1f}R" if avg_mfe_l is not None else "N/A")
+            st.caption("Quanto 'andou' antes de stopar")
+            
+    with col_m3:
+        # Bloco MAE (Calor)
+        with st.container(border=True):
+            st.markdown("**MAE**")
+            st.metric(
+                "MAE Médio", 
+                f"{avg_mae_w:.1f}%" if avg_mae_w is not None else "N/A",
+                help="Representa o Nível de Retração Médio (Fibo/Unit) que o preço atingiu contra a sua entrada antes de fechar em lucro."
+            )
+            st.caption("Nível de Retração Médio")
+            
+    st.markdown("<br>", unsafe_allow_html=True)
+    
+    col_c1, col_c2 = st.columns(2)
+    
+    with col_c1:
+        # Distribuição de Sentimento
+        df_sent = df[df["sentimento"].notna()]
+        df_sent = df_sent[df_sent["sentimento"].astype(str).str.strip() != ""]
+        # Filtrar trades antigos não registrados
+        df_sent = df_sent[df_sent["sentimento"] != "Não Registrado"]
+        
+        if not df_sent.empty:
+            sent_counts = df_sent["sentimento"].value_counts().reset_index()
+            sent_counts.columns = ["Sentimento", "Contagem"]
+            fig_sent = px.pie(
+                sent_counts, names="Sentimento", values="Contagem", title="Distribuição de Sentimento", hole=0.4,
+                color_discrete_sequence=px.colors.qualitative.Pastel
+            )
+            fig_sent.update_layout(template="plotly_dark", margin=dict(l=10, r=10, t=40, b=10), showlegend=True, paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
+            st.plotly_chart(fig_sent, use_container_width=True)
+        else:
+            st.info("Nenhum sentimento registrado.")
+            
+    with col_c2:
+        # Performance por Checklist (Soma RR)
+        # Filtramos scores que sejam NaN ou exatamente 0 (indicativo de trade não trackeado)
+        df_check = df[df["checklist_score"].notna() & (df["checklist_score"] > 0)]
+        
+        if not df_check.empty:
+            # Garantir que temos os scores de 1 a 8 mesmo se vazios
+            all_scores = pd.DataFrame({"checklist_score": range(1, 9)})
+            check_grouped = df_check.groupby("checklist_score")["resultado_r"].sum().reset_index()
+            check_grouped = pd.merge(all_scores, check_grouped, on="checklist_score", how="left").fillna(0)
+            
+            fig_check = px.bar(
+                check_grouped, x="checklist_score", y="resultado_r", 
+                title="Performance por Checklist (RR Acumulado)",
+                labels={"checklist_score": "Score do Checklist", "resultado_r": "RR Acumulado (Soma)"},
+                color="resultado_r", color_continuous_scale="RdYlGn",
+                text_auto=".1f"
+            )
+            fig_check.update_layout(
+                template="plotly_dark", 
+                margin=dict(l=10, r=10, t=40, b=10), 
+                paper_bgcolor='rgba(0,0,0,0)', 
+                plot_bgcolor='rgba(0,0,0,0)',
+                xaxis=dict(
+                    tickmode='linear',
+                    tick0=1,
+                    dtick=1,
+                    range=[0.5, 8.5],
+                    title="Score do Checklist"
+                ),
+                yaxis=dict(title="RR Acumulado")
+            )
+            st.plotly_chart(fig_check, use_container_width=True)
+        else:
+            st.info("Dados de checklist insuficientes.")
 
 def render_trade_gallery(df: pd.DataFrame) -> None:
     """Galeria de Trades (Trade Replay). Exibição em Grade (3 colunas) ordenada cronologicamente."""
@@ -939,7 +1232,7 @@ def show_dashboard() -> None:
     with col_v1:
         use_r_str = st.radio(
             "Visualização de Valores",
-            ["Acumulado em R (recomendado)", "Acumulado em USD"],
+            ["Acumulado em R", "Acumulado em USD"],
             horizontal=True,
         )
         use_r = "R" in use_r_str
@@ -947,19 +1240,43 @@ def show_dashboard() -> None:
     with col_v2:
         view_mode = st.radio(
             "Modo de Visão",
-            ["Acompanhamento Mensal", "Padrão"],
+            ["Acompanhamento Mensal", "Padrão", "Período Personalizado"],
             horizontal=True
         )
         is_monthly = (view_mode == "Acompanhamento Mensal")
+        is_custom = (view_mode == "Período Personalizado")
 
     saldo_inicial_mes = 0.0
     start_date_mes = None
-    selected_mes_nome = ""
+    period_label = ""
+    selected_mes_nome = "" # Inicializa para evitar NameError
     valor_risco = get_valor_risco_usd()
 
+    if is_custom:
+        # Início da semana atual (Segunda-feira)
+        hoje = date.today()
+        inicio_semana = hoje - timedelta(days=hoje.weekday())
+        
+        date_range = st.date_input(
+            "Selecione o Intervalo Customizado", 
+            value=(inicio_semana, hoje),
+            max_value=hoje,
+            help="Selecione a data inicial e a data final."
+        )
+        
+        # Validação de intervalo incompleto
+        if isinstance(date_range, (list, tuple)) and len(date_range) < 2:
+            st.warning("Selecione a data final do intervalo no calendário.")
+            return # Interrompe a renderização até ter o intervalo completo
+            
+        period_label = f"{date_range[0].strftime('%d/%m/%Y')} a {date_range[1].strftime('%d/%m/%Y')}"
 
-    if not is_monthly:
+    elif not is_monthly:
         date_range = st.date_input("Filtrar Período", value=(min_date, max_date))
+        if isinstance(date_range, (list, tuple)) and len(date_range) == 2:
+            period_label = f"{date_range[0].strftime('%d/%m/%Y')} a {date_range[1].strftime('%d/%m/%Y')}"
+        else:
+            period_label = "Todo o Período"
     else:
         df_raw['year_month'] = pd.to_datetime(df_raw['data']).dt.to_period('M')
         meses_periodos = sorted(df_raw['year_month'].unique())
@@ -967,6 +1284,7 @@ def show_dashboard() -> None:
         if len(meses_periodos) == 0:
             st.warning("Não há meses suficientes.")
             date_range = (min_date, max_date)
+            period_label = "Todo o Período"
         else:
             meses_nomes = [f"{p.month:02d}/{p.year}" for p in meses_periodos]
             
@@ -980,6 +1298,7 @@ def show_dashboard() -> None:
                 default_idx = len(meses_nomes) - 1
             
             selected_mes_nome = st.selectbox("Mês de Referência", options=meses_nomes, index=default_idx)
+            period_label = f"Mês {selected_mes_nome}"
             selected_idx = meses_nomes.index(selected_mes_nome)
             
             selected_period = meses_periodos[selected_idx]
@@ -993,13 +1312,15 @@ def show_dashboard() -> None:
             resultado_usd_antes = df_antes["resultado_r"].sum() * valor_risco
             saldo_inicial_mes = banca_global + resultado_usd_antes
 
-            selected_period = meses_periodos[selected_idx]
             date_range = (start_date_mes, end_date_mes)
     
     if not is_monthly:
-        # If standard view, we want the running total to always start from the global bank
+        # If standard or custom view, we want the running total to always start from the global bank
         cfg = get_config()
         saldo_inicial_mes = cfg.tamanho_banca_usd
+
+    # Atualiza o Título do Dashboard com o período
+    st.markdown(f"### Performance: {period_label}")
 
     df = df_raw.copy()
     if isinstance(date_range, tuple) and len(date_range) == 2:
@@ -1062,11 +1383,14 @@ def show_dashboard() -> None:
     st.markdown("---")
     st.header("Erros, Ações e Stops")
     render_error_analysis(df, df_raw)
+    st.markdown("---")
+    render_process_analysis(df)
     
     st.markdown("---")
     st.header("Performance por Dias e Ativos")
     
     render_time_analysis(df, use_r=use_r, valor_risco_usd=valor_risco)
+    render_session_analysis(df, use_r=use_r, valor_risco_usd=valor_risco)
     st.markdown("<br>", unsafe_allow_html=True)
     render_profitable_assets(df, use_r=use_r, valor_risco_usd=valor_risco)
         
@@ -1074,10 +1398,78 @@ def show_dashboard() -> None:
     render_trade_gallery(df)
 
     st.markdown("---")
-    pdf_bytes = generate_overview_pdf(df, df_raw, use_r, valor_risco, is_monthly, saldo_inicial_mes, selected_mes_nome)
-    st.download_button(
-        label="📥 Baixar Relatório de Performance (PDF)",
-        data=pdf_bytes,
-        file_name=f"Relatorio_Overview_{datetime.now().strftime('%Y%m%d')}.pdf",
-        mime="application/pdf"
-    )
+    
+    col_pdf, col_ia = st.columns([1, 1])
+    
+    with col_pdf:
+        pdf_bytes = generate_overview_pdf(df, df_raw, use_r, valor_risco, is_monthly, saldo_inicial_mes, period_label)
+        st.download_button(
+            label=":material/download: Baixar Relatório de Performance (PDF)",
+            data=pdf_bytes,
+            file_name=f"Relatorio_Overview_{datetime.now().strftime('%Y%m%d')}.pdf",
+            mime="application/pdf",
+            use_container_width=True
+        )
+        
+    with col_ia:
+        if st.button(":material/psychology: Gerar Insights do Período (IA)", use_container_width=True):
+            with st.spinner("Analisando dados do período..."):
+                # Preparação do Payload Otimizado (Estrangulamento via Pandas)
+                winners = df[df["resultado_r"] > 0]
+                losers = df[df["resultado_r"] < 0]
+                
+                wr = calculate_win_rate(df, use_r, valor_risco)
+                pf = calculate_profit_factor(df, use_r, valor_risco)
+                exp = calculate_expectancy(df, use_r, valor_risco)
+                
+                avg_mfe_w = calculate_avg_mfe_winners(df)
+                avg_mae_w = calculate_avg_mae_winners(df)
+                avg_mfe_l = calculate_avg_mfe_losers(df)
+                avg_r_w = calculate_avg_r_winners(df)
+                avg_r_l = losers["resultado_r"].mean() if not losers.empty else 0
+                
+                def get_top_tags(sub_df, col_name, top_n=3):
+                    if col_name not in sub_df.columns: 
+                        return "Nenhum"
+                    # Filtrar nulos e brancos antes de contar
+                    valid_data = sub_df[sub_df[col_name].notna()]
+                    valid_data = valid_data[valid_data[col_name].astype(str).str.strip().isin(['nan', '', 'None']) == False]
+                    
+                    if valid_data.empty: 
+                        return "Nenhum"
+                    
+                    top = valid_data[col_name].value_counts().head(top_n).to_dict()
+                    return ", ".join([f"{k} ({v}x)" for k, v in top.items()])
+
+                payload_ia = f"""
+                PERÍODO: {period_label}
+                TOTAL TRADES: {len(df)}
+                WIN RATE: {wr:.1f}% | PROFIT FACTOR: {pf:.2f} | EXPECTÂNCIA: {exp:.2f}R
+
+                MÉTRICAS DE PREÇO (MÉDIAS):
+                - Vencedores: MFE {avg_mfe_w:.1f}R | MAE {avg_mae_w:.1f}R | RR Final {avg_r_w:.2f}R
+                - Perdedores: MFE {avg_mfe_l:.1f}R | RR Final {avg_r_l:.2f}R
+
+                ANÁLISE QUALITATIVA (TOP FREQUÊNCIA):
+                - Erros (Vencedores): {get_top_tags(winners, 'erro_comum')}
+                - Erros (Perdedores): {get_top_tags(losers, 'erro_comum')}
+                - Sentimentos: {get_top_tags(df, 'sentimento')}
+                - Motivos de Stop: {get_top_tags(df, 'motivo_stop')}
+                """
+                
+                user_id = st.session_state.get("user_id")
+                res = get_period_insights(payload_ia, user_id)
+                
+                if res["success"]:
+                    st.session_state["period_insights"] = res["message"]
+                else:
+                    st.error(res["message"])
+
+    # Exibição dos Insights
+    if "period_insights" in st.session_state:
+        st.markdown("")
+        with st.expander("🧠 Insights da IA para o Período", expanded=True):
+            st.write(st.session_state["period_insights"])
+            if st.button("Limpar Insights"):
+                del st.session_state["period_insights"]
+                st.rerun()

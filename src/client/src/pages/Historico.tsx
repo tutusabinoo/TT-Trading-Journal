@@ -17,18 +17,7 @@ import {
   X
 } from 'lucide-react';
 
-interface Trade {
-  id: string;
-  ativo: string;
-  direcao: string;
-  resultado_r: number;
-  data: string;
-  setup: string;
-  erro_comum?: string;
-  licao_do_dia?: string;
-  acao?: string;
-  imagem_url?: string;
-}
+import type { Trade } from '../types/trade';
 
 const Historico = () => {
   const { user, token } = useAuth();
@@ -125,11 +114,13 @@ const Historico = () => {
 
   const filteredTrades = trades.filter(t => {
     const matchesSearch = t.ativo.toLowerCase().includes(search.toLowerCase()) || 
-                         t.setup?.toLowerCase().includes(search.toLowerCase());
+                         (t.setup?.toLowerCase() || "").includes(search.toLowerCase());
+    
+    const pnl = t.pnl ?? 0;
     const matchesFilter = filter === "all" || 
-                         (filter === "win" && t.resultado_r > 0) || 
-                         (filter === "loss" && t.resultado_r < 0) ||
-                         (filter === "be" && Math.abs(t.resultado_r) <= 0.2);
+                         (filter === "win" && pnl > 0) || 
+                         (filter === "loss" && pnl < 0) ||
+                         (filter === "be" && Math.abs(pnl) <= 0.2);
     return matchesSearch && matchesFilter;
   });
 
@@ -198,11 +189,11 @@ const Historico = () => {
               <div className="flex flex-wrap items-center justify-between gap-6">
                 <div className="flex items-center gap-6">
                   <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border shadow-lg ${
-                    trade.resultado_r > 0 
+                    (trade.pnl ?? 0) > 0 
                     ? 'bg-emerald-400/5 border-emerald-400/20 shadow-emerald-500/5' 
                     : 'bg-rose-400/5 border-rose-400/20 shadow-rose-500/5'
                   }`}>
-                    {trade.resultado_r > 0 ? <ArrowUpRight className="w-6 h-6 text-emerald-400" /> : <ArrowDownRight className="w-6 h-6 text-rose-400" />}
+                    {(trade.pnl ?? 0) > 0 ? <ArrowUpRight className="w-6 h-6 text-emerald-400" /> : <ArrowDownRight className="w-6 h-6 text-rose-400" />}
                   </div>
                   
                   <div className="flex flex-col">
@@ -251,8 +242,8 @@ const Historico = () => {
                    
                    <div className="flex flex-col items-end">
                       <span className="text-[10px] font-bold text-gray-700 uppercase mb-1 tracking-widest text-right">Métrica Técnica</span>
-                      <span className={`text-3xl font-black italic tracking-tighter ${trade.resultado_r >= 0 ? 'text-[#39ff14] drop-shadow-[0_0_8px_rgba(57,255,20,0.2)]' : 'text-[#ff4040] drop-shadow-[0_0_8px_rgba(255,64,64,0.2)]'}`}>
-                        {trade.resultado_r > 0 ? '+' : ''}{trade.resultado_r?.toFixed(2)}<small className="text-xs font-bold ml-0.5">R</small>
+                      <span className={`text-3xl font-black italic tracking-tighter ${(trade.pnl ?? 0) >= 0 ? 'text-[#39ff14] drop-shadow-[0_0_8px_rgba(57,255,20,0.2)]' : 'text-[#ff4040] drop-shadow-[0_0_8px_rgba(255,64,64,0.2)]'}`}>
+                        {(trade.pnl ?? 0) > 0 ? '+' : ''}{(trade.pnl ?? 0).toFixed(2)}<small className="text-xs font-bold ml-0.5">R</small>
                       </span>
                    </div>
                    
@@ -326,8 +317,8 @@ const Historico = () => {
                   <input 
                     type="number"
                     step="0.01"
-                    value={editingTrade.resultado_r}
-                    onChange={(e) => setEditingTrade({...editingTrade, resultado_r: parseFloat(e.target.value)})}
+                    value={editingTrade.pnl ?? 0}
+                    onChange={(e) => setEditingTrade({...editingTrade, pnl: parseFloat(e.target.value)})}
                     className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 px-4 text-white font-bold outline-none focus:border-emerald-500/30"
                   />
                 </div>

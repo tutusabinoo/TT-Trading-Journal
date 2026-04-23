@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 
 interface Account {
@@ -21,7 +21,7 @@ interface AccountContextType {
 const AccountContext = createContext<AccountContextType | undefined>(undefined);
 
 export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [activeAccountId, setActiveAccountIdState] = useState<string | null>(() => {
     return localStorage.getItem('tt_active_account_id');
@@ -29,18 +29,26 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [loading, setLoading] = useState(true);
 
   const refreshAccounts = async () => {
-    if (!user || !token) return;
+    if (!user) return;
     try {
-      const response = await axios.get('http://localhost:8000/api/v1/config/accounts', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await api.get('/config/accounts');
       setAccounts(response.data);
       
       if (response.data.length > 0 && !activeAccountId) {
         setActiveAccountId(response.data[0].id);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Erro ao buscar contas:', error);
+      if (error.response?.status === 401) {
+        console.warn("Sessão expirada (401). Tentando forçar o refresh do token...");
+        if (user) {
+          try {
+            await user.getIdToken(true);
+          } catch (e) {
+            console.error("Falha ao renovar token.", e);
+          }
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -58,14 +66,14 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const activeAccount = accounts.find(a => a.id === activeAccountId) || null;
 
   useEffect(() => {
-    if (user && token) {
+    if (user) {
       refreshAccounts();
     } else {
       setAccounts([]);
       setActiveAccountIdState(null);
       setLoading(false);
     }
-  }, [user, token]);
+  }, [user]);
 
   return (
     <AccountContext.Provider value={{ 

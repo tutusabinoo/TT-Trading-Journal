@@ -4,8 +4,8 @@ import { useAuth } from '../hooks/useAuth';
 import { useAccounts } from '../contexts/AccountContext';
 import NeonStatCard from '../components/Dashboard/NeonStatCard';
 import EquityChart from '../components/Dashboard/EquityChart';
-import TradesTable from '../components/Dashboard/TradesTable';
-import PerformanceHeatmap from '../components/Dashboard/PerformanceHeatmap';
+import TradeGallery from '../components/Dashboard/TradeGallery';
+import { useTrades } from '../hooks/useTrades';
 import { 
   PieChart as RechartsPieChart, 
   Pie, 
@@ -38,7 +38,9 @@ const COLORS = ['#39ff14', '#3b82f6', '#f59e0b', '#ff4040', '#8b5cf6', '#ec4899'
 const DashboardPage = () => {
   const { user, token } = useAuth();
   const { activeAccountId } = useAccounts();
+  const { trades: liveTrades } = useTrades();
   const [loading, setLoading] = useState(true);
+  const [useR, setUseR] = useState<boolean>(true);
   const [filters, setFilters] = useState({
     startDate: '',
     endDate: '',
@@ -75,7 +77,7 @@ const DashboardPage = () => {
       setLoading(true);
       const headers = { Authorization: `Bearer ${token}` };
       
-      const params: any = {};
+      const params: any = { use_r: useR };
       if (activeAccountId) params.sub_account_id = activeAccountId;
       if (filters.startDate) params.start_date = filters.startDate;
       if (filters.endDate) params.end_date = filters.endDate;
@@ -83,22 +85,23 @@ const DashboardPage = () => {
       const [summaryRes, analyticsRes, tradesRes, curveRes] = await Promise.all([
         axios.get('http://localhost:8000/api/v1/dashboard/summary', { headers, params }),
         axios.get('http://localhost:8000/api/v1/dashboard/analytics', { headers, params }),
-        axios.get('http://localhost:8000/api/v1/dashboard/trades', { headers, params: { ...params, limit: 10 } }),
+        axios.get('http://localhost:8000/api/v1/dashboard/trades', { headers, params: { ...params, limit: 12 } }),
         axios.get('http://localhost:8000/api/v1/dashboard/equity-curve', { headers, params })
       ]);
 
-      setData({
+      setData((prev: any) => ({
+        ...prev,
         summary: summaryRes.data,
         analytics: analyticsRes.data,
         trades: tradesRes.data || [],
         equityCurve: curveRes.data || []
-      });
+      }));
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
     } finally {
       setLoading(false);
     }
-  }, [user, token, activeAccountId, filters]);
+  }, [user, token, activeAccountId, filters, useR]);
 
   useEffect(() => {
     fetchData();
@@ -141,29 +144,57 @@ const DashboardPage = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 bg-white/5 p-2 rounded-2xl border border-white/5">
-          <div className="flex items-center gap-2 px-3 border-r border-white/10">
-            <Calendar className="w-4 h-4 text-gray-500" />
-            <input 
-              type="date" 
-              value={filters.startDate}
-              onChange={(e) => setFilters(f => ({...f, startDate: e.target.value}))}
-              className="bg-transparent text-xs text-white focus:outline-none"
-            />
-            <span className="text-gray-600">até</span>
-            <input 
-              type="date" 
-              value={filters.endDate}
-              onChange={(e) => setFilters(f => ({...f, endDate: e.target.value}))}
-              className="bg-transparent text-xs text-white focus:outline-none"
-            />
+        <div className="flex flex-col md:flex-row items-center gap-4">
+          <div className="flex items-center bg-[#12151b] p-1 border border-white/10 rounded-2xl">
+            <button 
+              onClick={() => setUseR(true)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${useR ? 'bg-emerald-500 text-dark shadow-emerald-500/20' : 'text-gray-500 hover:text-white'}`}
+            >
+              Acumulado em R
+            </button>
+            <button 
+              onClick={() => setUseR(false)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${!useR ? 'bg-emerald-500 text-dark shadow-emerald-500/20' : 'text-gray-500 hover:text-white'}`}
+            >
+              Acumulado em USD
+            </button>
           </div>
-          <button 
-            onClick={() => setFilters({startDate: '', endDate: '', setup: ''})}
-            className="px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-400 text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all"
-          >
-            Limpar
-          </button>
+          
+          <div className="flex flex-wrap items-center gap-3 bg-white/5 p-2 rounded-2xl border border-white/5">
+            <div className="flex items-center gap-2 px-3 border-r border-white/10">
+              <Calendar className="w-4 h-4 text-gray-500" />
+              <input 
+                type="date" 
+                value={filters.startDate}
+                onChange={(e) => setFilters(f => ({...f, startDate: e.target.value}))}
+                className="bg-transparent text-xs text-white focus:outline-none"
+              />
+              <span className="text-gray-600">até</span>
+              <input 
+                type="date" 
+                value={filters.endDate}
+                onChange={(e) => setFilters(f => ({...f, endDate: e.target.value}))}
+                className="bg-transparent text-xs text-white focus:outline-none"
+              />
+            </div>
+            <button 
+              onClick={() => {
+                const now = new Date();
+                const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+                const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+                setFilters({startDate: startOfMonth, endDate: endOfMonth, setup: ''});
+              }}
+              className="px-3 py-1 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all"
+            >
+              Mês Base
+            </button>
+            <button 
+              onClick={() => setFilters({startDate: '', endDate: '', setup: ''})}
+              className="px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-400 text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all"
+            >
+              Limpar
+            </button>
+          </div>
         </div>
       </div>
 
@@ -178,14 +209,14 @@ const DashboardPage = () => {
         />
         <NeonStatCard 
           label="Lucro Acumulado" 
-          value={`${fmt(data.summary?.total_r)}R`} 
+          value={`${useR ? '' : '$'}${fmt(data.summary?.total_r)}${useR ? 'R' : ''}`} 
           icon={TrendingUp} 
           type={(data.summary?.total_r ?? 0) >= 0 ? 'positive' : 'negative'}
           subValue="Resultado técnico total"
         />
         <NeonStatCard 
-          label="Expectativa Matemática (R)" 
-          value={`${fmt(data.summary?.expectancy, 2)}R`} 
+          label={`Expectativa Matemática${useR ? ' (R)' : ' (USD)'}`} 
+          value={`${useR ? '' : '$'}${fmt(data.summary?.expectancy, 2)}${useR ? 'R' : ''}`} 
           icon={Zap} 
           type={(data.summary?.expectancy ?? 0) >= 1 ? 'positive' : 'negative'}
           subValue="Retorno médio por trade"
@@ -258,7 +289,7 @@ const DashboardPage = () => {
                          contentStyle={{ backgroundColor: '#1a1e23', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
                          itemStyle={{ color: '#fff', fontSize: '12px' }}
                        />
-                       <Bar dataKey="resultado_r" fill="#3b82f6" radius={[4, 4, 0, 0]} name="Resultado (R)" />
+                       <Bar dataKey="resultado_r" fill="#3b82f6" radius={[4, 4, 0, 0]} name={`Resultado (${useR ? 'R' : 'USD'})`} />
                      </BarChart>
                    </ResponsiveContainer>
                 ) : (
@@ -270,9 +301,9 @@ const DashboardPage = () => {
       </div>
 
       {/* Performance Heatmap */}
-      <div className="mb-10">
+      {/* <div className="mb-10">
         <PerformanceHeatmap data={heatmapData} />
-      </div>
+      </div> */}
 
       <div className="mb-10">
         <hr className="border-white/5 border-t-2" />
@@ -365,8 +396,8 @@ const DashboardPage = () => {
           <h3 className="text-xl font-bold text-white uppercase tracking-widest italic">Ações Corretivas Pendentes</h3>
         </div>
         <div className="space-y-4">
-          {data.trades?.filter((t: any) => t.acao && t.acao !== "OK" && !t.acao_concluida).length > 0 ? (
-            data.trades.filter((t: any) => t.acao && t.acao !== "OK" && !t.acao_concluida).map((trade: any) => (
+          {liveTrades?.filter((t: any) => t.acao && t.acao !== "OK" && !t.acao_concluida).length > 0 ? (
+            liveTrades.filter((t: any) => t.acao && t.acao !== "OK" && !t.acao_concluida).map((trade: any) => (
               <div key={trade.id} className="flex items-center justify-between p-4 bg-[#0e1117] border border-white/5 rounded-2xl">
                 <div>
                    <span className="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-1">
@@ -405,8 +436,8 @@ const DashboardPage = () => {
           <h3 className="text-xl font-bold text-white uppercase tracking-widest italic">Diário de Lições Recentes</h3>
         </div>
         <div className="space-y-6">
-          {data.trades?.filter((t: any) => t.licao_do_dia && t.licao_do_dia.trim() !== "").length > 0 ? (
-            data.trades.filter((t: any) => t.licao_do_dia && t.licao_do_dia.trim() !== "").slice(0, 5).map((trade: any) => (
+          {liveTrades?.filter((t: any) => t.licao_do_dia && t.licao_do_dia.trim() !== "").length > 0 ? (
+            liveTrades.filter((t: any) => t.licao_do_dia && t.licao_do_dia.trim() !== "").slice(0, 5).map((trade: any) => (
               <div key={`lesson-${trade.id}`} className="flex flex-col p-6 bg-[#0e1117] border border-white/5 rounded-2xl gap-4 group hover:border-blue-500/20 transition-all">
                 <div className="flex items-start gap-4">
                   <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center flex-shrink-0 mt-1 uppercase text-blue-400 font-bold border border-blue-500/20">
@@ -469,7 +500,7 @@ const DashboardPage = () => {
                       contentStyle={{ backgroundColor: '#1a1e23', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
                       itemStyle={{ color: '#fff', fontSize: '12px' }}
                     />
-                    <Bar dataKey="resultado_r" name="Resultado (R)" radius={[4, 4, 0, 0]}>
+                    <Bar dataKey="resultado_r" name={`Resultado (${useR ? 'R' : 'USD'})`} radius={[4, 4, 0, 0]}>
                        {data.analytics.by_day.map((entry: any, index: number) => (
                            <Cell key={`cell-${index}`} fill={(entry.resultado_r as number) >= 0 ? '#39ff14' : '#ff4040'} />
                        ))}
@@ -498,7 +529,7 @@ const DashboardPage = () => {
                       contentStyle={{ backgroundColor: '#1a1e23', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
                       itemStyle={{ color: '#fff', fontSize: '12px' }}
                     />
-                    <Bar dataKey="resultado_r" fill="#39ff14" radius={[0, 4, 4, 0]} name="Resultado (R)" />
+                    <Bar dataKey="resultado_r" fill="#39ff14" radius={[0, 4, 4, 0]} name={`Resultado (${useR ? 'R' : 'USD'})`} />
                   </BarChart>
                 </ResponsiveContainer>
              ) : (
@@ -512,12 +543,12 @@ const DashboardPage = () => {
         <hr className="border-white/5 border-t-2" />
       </div>
 
-      {/* Tabela de Últimas Operações Em Largura Total */}
+      {/* Galeria de Trades Em Largura Total */}
       <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 shadow-2xl mb-10 w-full">
          <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider flex items-center gap-2 italic">
-            <ArrowDownCircle className="w-5 h-5 text-emerald-400" /> Últimas Operações de {filters.startDate ? new Date(filters.startDate).toLocaleDateString('pt-BR') : 'Hoje'}
+            <ArrowDownCircle className="w-5 h-5 text-emerald-400" /> Galeria de Operações do Período
          </h3>
-         <TradesTable trades={data.trades || []} />
+          <TradeGallery trades={data.trades || []} useR={useR} />
       </div>
 
     </div>

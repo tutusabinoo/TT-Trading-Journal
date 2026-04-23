@@ -59,12 +59,14 @@ async def edit_trade(trade_id: str, trade: TradeUpdate, user = Depends(get_curre
     if "data" in trade_data and trade_data["data"]:
         trade_data["data"] = trade_data["data"].isoformat()
     
-    update_trade(trade_id, **trade_data)
+    user_id = user.get("uid")
+    update_trade(user_id, trade_id, **trade_data)
     return {"status": "success", "message": "Trade atualizado com sucesso"}
 
 @router.delete("/{trade_id}")
 async def remove_trade(trade_id: str, user = Depends(get_current_user)):
-    delete_trade(trade_id)
+    user_id = user.get("uid")
+    delete_trade(user_id, trade_id)
     return {"status": "success", "message": "Trade excluído com sucesso"}
 
 @router.post("/import")

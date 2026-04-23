@@ -117,7 +117,7 @@ const HodlerDashboard = () => {
                      dataKey="value"
                      stroke="none"
                    >
-                     {data.distribution.map((entry: any, index: number) => (
+                     {data.distribution.map((_: any, index: number) => (
                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                      ))}
                    </Pie>
@@ -147,20 +147,19 @@ const HodlerDashboard = () => {
 
            <div className="space-y-4">
               {data?.recent_holds?.length > 0 ? (
-                data.recent_holds.map((h: any) => (
-                  <div key={h.id} className="p-4 bg-white/5 rounded-2xl border border-white/5 flex items-center justify-between hover:bg-white/10 transition-all group">
+                data.recent_holds.map((t: any) => (
+                  <div key={t.id} className="p-4 bg-white/5 rounded-2xl border border-white/5 flex items-center justify-between hover:bg-white/10 transition-all group">
                      <div className="flex items-center gap-4">
                         <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center font-bold text-blue-400">
-                           {h.ativo.substring(0, 1)}
+                           {t.ativo.substring(0, 1)}
                         </div>
                         <div>
-                           <div className="text-white font-bold">{h.ativo}</div>
-                           <div className="text-[10px] text-gray-500 uppercase font-bold tracking-widest">{new Date(h.data).toLocaleDateString('pt-BR')}</div>
+                           <div className="text-[10px] text-gray-500 uppercase font-bold tracking-widest">{new Date(t.data).toLocaleDateString('pt-BR')}</div>
                         </div>
                      </div>
                      <div className="text-right">
-                        <div className="text-white font-black italic">${h.valor_investido}</div>
-                        <div className="text-[10px] text-emerald-400 font-bold uppercase">{h.quantidade} UNIDADES</div>
+                        <div className="text-white font-black italic">${t.valor_investido}</div>
+                        <div className="text-[10px] text-emerald-400 font-bold uppercase">{t.quantidade} UNIDADES</div>
                      </div>
                   </div>
                 ))

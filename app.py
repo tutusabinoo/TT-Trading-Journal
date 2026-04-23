@@ -1,10 +1,25 @@
 import streamlit as st
+import os
+import google.generativeai as genai
+from dotenv import load_dotenv
+
+# Forçar o .env local a sobrepor variáveis de ambiente do sistema
+load_dotenv(override=True)
+
+# Configuração Global do Gemini
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+if GEMINI_API_KEY:
+    genai.configure(api_key=GEMINI_API_KEY)
+    print(f"DEBUG: [app.py] Gemini API Key carregada: {GEMINI_API_KEY[:4]}...")
+else:
+    print("DEBUG: [app.py] GEMINI_API_KEY não encontrada no .env")
+
 from modules.database_manager import get_all_accounts, get_active_account
 from views.dashboard import show_dashboard
 from views.history import show_history
 from views.imports import show_imports
 from views.accounts import show_accounts
-from views.landing import show_vitrine, show_contato
+from views.landing import show_vitrine
 
 st.set_page_config(
     page_title="TT Trading Terminal",
@@ -185,20 +200,13 @@ def main() -> None:
             st.session_state.app_section = "Início"
             st.rerun()
             
-        if st.sidebar.button("Contato", use_container_width=True, type="primary" if st.session_state.app_section == "Contato" else "secondary"):
-            st.session_state.app_section = "Contato"
-            st.rerun()
-            
-        if st.sidebar.button("Acesso ao Sistema", use_container_width=True, type="primary" if st.session_state.app_section == "Acesso ao Sistema" else "secondary"):
-            st.session_state.app_section = "Acesso ao Sistema"
+        if st.sidebar.button("Login", use_container_width=True, type="primary" if st.session_state.app_section == "Login" else "secondary"):
+            st.session_state.app_section = "Login"
             st.rerun()
 
         # Renderizar Seções da Vitrine
         if st.session_state.app_section == "Início":
             show_vitrine()
-            return
-        elif st.session_state.app_section == "Contato":
-            show_contato()
             return
         else:
             # Seção de login

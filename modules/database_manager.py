@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 import streamlit as st
 from datetime import date
 from database.firebase_manager import (
@@ -34,6 +35,7 @@ class SubAccountWrapper:
         self.nome = adict.get("nome", "Conta Sem Nome")
         self.tamanho_banca_usd = float(adict.get("tamanho_banca_usd", 10000.0))
         self.risco_pct = float(adict.get("risco_pct", 1.0))
+        self.print_obrigatorio = adict.get("print_obrigatorio", "Não")
         self.valor_risco_usd = compute_valor_risco_usd(self.tamanho_banca_usd, self.risco_pct)
 
 def get_all_accounts() -> list[SubAccountWrapper]:
@@ -44,7 +46,7 @@ def get_all_accounts() -> list[SubAccountWrapper]:
     accounts_list = buscar_sub_accounts_firebase(user_id)
     return [SubAccountWrapper(a["id"], a) for a in accounts_list]
 
-def create_account(nome: str, tamanho_banca_usd: float, risco_pct: float) -> str:
+def create_account(nome: str, tamanho_banca_usd: float, risco_pct: float, print_obrigatorio: str = "Não") -> str:
     user_id = st.session_state.get('user_id')
     if not user_id:
         return ""
@@ -52,15 +54,17 @@ def create_account(nome: str, tamanho_banca_usd: float, risco_pct: float) -> str
     nova_conta = {
         "nome": nome,
         "tamanho_banca_usd": tamanho_banca_usd,
-        "risco_pct": risco_pct
+        "risco_pct": risco_pct,
+        "print_obrigatorio": print_obrigatorio
     }
     return salvar_sub_account_firebase(user_id, nova_conta)
 
-def save_account_config(account_id: str, nome: str, tamanho_banca_usd: float, risco_pct: float) -> None:
+def save_account_config(account_id: str, nome: str, tamanho_banca_usd: float, risco_pct: float, print_obrigatorio: str = "Não") -> None:
     atualizar_sub_account_firebase(account_id, {
         "nome": nome,
         "tamanho_banca_usd": tamanho_banca_usd,
-        "risco_pct": risco_pct
+        "risco_pct": risco_pct,
+        "print_obrigatorio": print_obrigatorio
     })
 
 def delete_account(account_id: str) -> bool:
@@ -140,10 +144,28 @@ def load_trades_df(conta_id: str = None, target_user_id: str = None) -> pd.DataF
         return pd.DataFrame()
         
     df = pd.DataFrame(trades_list)
+    
+    # --- NORMALIZAÇÃO DE SCHEMA (TRADES ANTIGOS) ---
+    expected_metrics = ["mfe", "mae", "checklist_score", "resultado_r"]
+    for col in expected_metrics:
+        if col not in df.columns:
+            df[col] = np.nan
+        else:
+            # Converte para numérico, mantendo NaNs onde houver erro ou valor nulo
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+            
+    if "sentimento" not in df.columns:
+        df["sentimento"] = "Não Registrado"
+    else:
+        df["sentimento"] = df["sentimento"].fillna("Não Registrado")
+
+    if "session" not in df.columns:
+        df["session"] = None
+    else:
+        df["session"] = df["session"].fillna(None)
+
     if "data" in df.columns:
         df["data"] = pd.to_datetime(df["data"]).dt.date
-    if "resultado_r" in df.columns:
-        df["resultado_r"] = pd.to_numeric(df["resultado_r"], errors="coerce").fillna(0)
     if "ativo" in df.columns:
         df["ativo"] = df["ativo"].astype(str).str.replace("_USDC_PERP", "", regex=False)
         
@@ -199,16 +221,22 @@ def get_mentors_list() -> list:
 
 
 def update_trade(trade_id: str, **kwargs) -> bool:
+    user_id = st.session_state.get('user_id')
+    if not user_id:
+        return False
     try:
-        atualizar_trade_firebase(trade_id, kwargs)
+        atualizar_trade_firebase(user_id, trade_id, kwargs)
         return True
     except Exception as e:
         print(f"Erro ao atualizar trade: {e}")
         return False
 
 def delete_trade(trade_id: str) -> bool:
+    user_id = st.session_state.get('user_id')
+    if not user_id:
+        return False
     try:
-        deletar_trade_firebase(trade_id)
+        deletar_trade_firebase(user_id, trade_id)
         return True
     except Exception as e:
         print(f"Erro ao deletar trade: {e}")

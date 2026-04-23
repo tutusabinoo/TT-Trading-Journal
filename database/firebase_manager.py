@@ -7,7 +7,7 @@ import streamlit as st
 from dotenv import load_dotenv
 from google.cloud.firestore_v1.base_query import FieldFilter
 
-load_dotenv()
+load_dotenv(override=True)
 
 # --- 1. ADMIN SDK (Para o Backend mexer no banco e gerenciar Usuários) ---
 if not firebase_admin._apps:
@@ -97,13 +97,13 @@ def deletar_sub_account_firebase(account_id):
     db.collection("sub_accounts").document(account_id).delete()
 
 def salvar_trade_firebase(user_id, dados_dict):
-    """Salva um novo trade vinculado ao UID do usuário e à sub_conta"""
+    """Salva um novo trade vinculado à sub_conta dentro da subcoleção do usuário (/users/{uid}/trades)"""
     dados_dict["user_id"] = user_id
-    db.collection("trades").add(dados_dict)
+    db.collection("users").document(user_id).collection("trades").add(dados_dict)
 
 def buscar_trades_firebase(user_id, sub_account_id=None):
-    """Busca os trades do usuário logado. Se sub_account_id for fornecido, filtra por ele."""
-    query = db.collection("trades").where(filter=FieldFilter("user_id", "==", user_id))
+    """Busca os trades da subcoleção do usuário logado. Se sub_account_id for fornecido, filtra por ele."""
+    query = db.collection("users").document(user_id).collection("trades")
     if sub_account_id:
         query = query.where(filter=FieldFilter("conta_id", "==", sub_account_id))
         
@@ -115,13 +115,13 @@ def buscar_trades_firebase(user_id, sub_account_id=None):
         trades_list.append(t_dict)
     return trades_list
 
-def atualizar_trade_firebase(trade_id, dados_dict):
-    """Atualiza um trade existente pelo seu ID de documento (doc.id)"""
-    db.collection("trades").document(trade_id).update(dados_dict)
+def atualizar_trade_firebase(user_id, trade_id, dados_dict):
+    """Atualiza um trade existente na subcoleção do usuário"""
+    db.collection("users").document(user_id).collection("trades").document(trade_id).update(dados_dict)
 
-def deletar_trade_firebase(trade_id):
-    """Exclui um trade específico"""
-    db.collection("trades").document(trade_id).delete()
+def deletar_trade_firebase(user_id, trade_id):
+    """Exclui um trade específico da subcoleção do usuário"""
+    db.collection("users").document(user_id).collection("trades").document(trade_id).delete()
 
 def salvar_config_firebase(user_id, config_dict):
     """Salva ou atualiza as configurações globais do usuário (Ex: Banca e Risco)"""
@@ -246,33 +246,61 @@ def consumir_cota_ia(user_id, creditos=1):
 
 def verificar_saldo_creditos(user_id):
     """
-    Retorna o saldo de créditos disponíveis no campo 'credits'.
-    Se não houver o campo, assume 10 (cortesia) e inicializa no banco.
+    Retorna o saldo de créditos (credits).
+    Reseta para 10 se hoje for um novo dia (UTC) e o saldo for menor que 10.
     """
     if not user_id:
-        print("DEBUG: User ID nulo ao verificar créditos.")
         return 0
         
+    from datetime import datetime, timezone
+    hoje = datetime.now(timezone.utc).date()
+    
     doc_ref = db.collection("users_config").document(user_id)
     doc = doc_ref.get()
     
-    saldo = 10  # Cortesia inicial padrão
+    saldo = 10
+    last_usage_date = None
+    reset_necessario = False
+    
     if doc.exists:
         dados = doc.to_dict()
-        if "credits" in dados:
-            try:
-                # Conversão explícita para int
-                saldo = int(dados["credits"])
-            except (ValueError, TypeError):
-                saldo = 0
-        else:
-            # Inicializa campo se o documento existir mas sem 'credits'
-            doc_ref.set({"credits": saldo}, merge=True)
-    else:
-        # Se documento não existir, cria o nó e o campo
-        doc_ref.set({"credits": saldo}, merge=True)
+        last_usage_val = dados.get("last_usage_date") # Campo oficial para reset
         
-    print(f"DEBUG: User={user_id} | Creditos recuperados={saldo}")
+        # Converter dado do Firestore para date do Python
+        if last_usage_val:
+            try:
+                # Firestore Timestamps têm o método .date() no SDK Admin
+                if hasattr(last_usage_val, "date"):
+                    last_usage_date = last_usage_val.date()
+                else:
+                    # Fallback para string ISO
+                    last_usage_date = datetime.strptime(str(last_usage_val)[:10], "%Y-%m-%d").date()
+            except Exception:
+                last_usage_date = None
+
+        # Lógica de Reset: Se mudou o dia (ou nunca usou), restaurar cortesia diária (10 fichas)
+        if last_usage_date is None or hoje > last_usage_date:
+            reset_necessario = True
+            current_saldo = int(dados.get("credits", 0))
+            # Só resetamos se o saldo atual for menor que a cortesia de 10 (preserva créditos ganhos/pagos)
+            saldo = max(current_saldo, 10)
+            
+            # Atualizar banco com novo saldo e nova data de reset (convertida para datetime p/ o Firebase aceitar)
+            doc_ref.set({
+                "credits": saldo, 
+                "last_usage_date": datetime.combine(hoje, datetime.min.time(), tzinfo=timezone.utc)
+            }, merge=True)
+        else:
+            saldo = int(dados.get("credits", 10))
+    else:
+        # Documento não existe, inicializar com 10
+        reset_necessario = True
+        doc_ref.set({
+            "credits": saldo, 
+            "last_usage_date": datetime.combine(hoje, datetime.min.time(), tzinfo=timezone.utc)
+        }, merge=True)
+
+    print(f"[DEBUG] Data Atual UTC: {hoje} | Data Ultimo Uso: {last_usage_date} | Reset Necessário: {reset_necessario}")
     return saldo
 
 def consumir_saldo_creditos(user_id, quantidade=1):

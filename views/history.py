@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+import numpy as np
 import plotly.express as px
 from datetime import date, datetime
 import time
@@ -37,31 +38,48 @@ class HistoryPDF(FPDF):
 
 def generate_history_pdf(df: pd.DataFrame) -> bytes:
     """Gera PDF listando todo o Historico usando nativamente fpdf2 table."""
+    # Nova Ordem: Data, Ativo, Dir., Setup, Res(R), MFE, MAE, Res($), Sentimento, Score...
     cols_order = [
         ("Data", "Data", 16),
-        ("ativo", "Ativo", 16),
-        ("tipo", "Dir.", 10),
-        ("setup", "Setup", 20),
-        ("resultado_r", "Res(R)", 13),
-        ("resultado_usd_calc", "Res($)", 15),
-        ("motivo_stop", "Motivo", 30),
-        ("erro_comum", "Erro", 40),
-        ("Ação", "Acao", 30),
-        ("licao_do_dia", "Licao", 87)
+        ("ativo", "Ativo", 15),
+        ("tipo", "Dir.", 8),
+        ("session", "Sessão", 15),
+        ("setup", "Setup", 15),
+        ("resultado_r", "Res(R)", 12),
+        ("mfe", "MFE", 10),
+        ("mae", "MAE", 10),
+        ("resultado_usd_calc", "Res($)", 12),
+        ("sentimento", "Sent.", 15),
+        ("checklist_score", "Score", 8),
+        ("motivo_stop", "Motivo", 20),
+        ("erro_comum", "Erro", 25),
+        ("Ação", "Ação", 25),
+        ("licao_do_dia", "Lição", 86)
     ]
     
-    valid_cols = [c for c in cols_order if c[0] in df.columns]
+    # Garantir que todas as colunas existem no DataFrame
+    df_pdf = df.copy()
+    for col, _, _ in cols_order:
+        if col not in df_pdf.columns:
+            if col in ("mfe", "mae", "resultado_r", "resultado_usd_calc"):
+                df_pdf[col] = np.nan
+            elif col == "checklist_score":
+                df_pdf[col] = 0
+            else:
+                df_pdf[col] = "-"
+
+    valid_cols = [c for c in cols_order if c[0] in df_pdf.columns]
     
     pdf = HistoryPDF(orientation="L", unit="mm", format="A4")
     pdf.set_margins(10, 10, 10)
     pdf.set_auto_page_break(auto=True, margin=20)
     pdf.add_page()
     
-    if df.empty:
+    if df_pdf.empty:
         pdf.cell(0, 10, "Nenhum trade para exibir.", 0, 1, "C")
         return bytes(pdf.output())
 
-    pdf.set_font("helvetica", "", 8)
+    pdf.set_font("helvetica", "", 7) # Reduzido levemente para caber melhor
     
     col_widths = tuple(width for _, _, width in valid_cols)
     
@@ -81,24 +99,44 @@ def generate_history_pdf(df: pd.DataFrame) -> bytes:
             row.cell(col_name)
             
         # Data Rows
-        for _, df_row in df.iterrows():
+        for _, df_row in df_pdf.iterrows():
             row = table.row()
             for col_key, _, width in valid_cols:
-                val = df_row.get(col_key, "")
+                val = df_row.get(col_key)
                 
                 if col_key in ("Data", "data"):
-                    val = pd.to_datetime(val).strftime("%d/%m/%Y") if pd.notna(val) else ""
+                    if pd.notna(val) and val != "-":
+                        try:
+                            val = pd.to_datetime(val).strftime("%d/%m/%Y")
+                        except:
+                            val = str(val)
+                    else:
+                        val = ""
                 elif col_key == "ativo":
                     val = str(val).replace("_USDC_PERP", "")
-                elif col_key in ("resultado_r", "resultado_usd_calc"):
-                    try: fval = float(val) if pd.notna(val) else 0.0; val = f"{fval:.2f}"
-                    except: val = "0.00"
+                elif col_key in ("resultado_r", "resultado_usd_calc", "mfe", "mae"):
+                    if pd.isna(val) or val is None:
+                        val = "-"
+                    else:
+                        try:
+                            fval = float(val)
+                            # Se for MAE, adicionamos o %
+                            if col_key == "mae":
+                                val = f"{fval:.1f}%"
+                            else:
+                                val = f"{fval:.2f}"
+                        except:
+                            val = "-"
+                elif col_key == "checklist_score":
+                    val = str(int(val)) if pd.notna(val) and val != 0 else "-"
+                elif col_key == "sentimento":
+                    val = str(val) if pd.notna(val) and val != "Não Registrado" else "-"
                 else:
-                    val = str(val)
+                    val = str(val) if pd.notna(val) else "-"
                 
                 # Campos que permitem quebra infinita
-                if col_key not in ("licao_do_dia", "erro_comum", "motivo_stop"):
-                    max_chars = int(width / 1.3)
+                if col_key not in ("licao_do_dia", "erro_comum", "motivo_stop", "Ação", "sentimento", "setup"):
+                    max_chars = int(width / 1.1)
                     val = str(val)[:max_chars] if len(str(val)) > max_chars else str(val)
                     
                 row.cell(val)
@@ -161,8 +199,8 @@ def show_history() -> None:
     df_show["Ação"] = df_show["acao"].fillna("")
 
     display_cols = [
-        "data", "ativo", "tipo", "setup",
-        "resultado_r", "resultado_financeiro", 
+        "data", "ativo", "tipo", "session", "setup",
+        "resultado_r", "resultado_financeiro", "mfe", "mae", "sentimento", "checklist_score",
         "motivo_stop", "Ação", "erro_comum", "licao_do_dia", "imagem_url"
     ]
     
@@ -176,9 +214,14 @@ def show_history() -> None:
         "data": "Data",
         "ativo": "Ativo",
         "tipo": "Direção",
+        "session": "Sessão",
         "setup": "Setup utilizado",
         "resultado_financeiro": "Resultado ($)",
         "resultado_r": "Resultado (RR)",
+        "mfe": "MFE (RR)",
+        "mae": "MAE (DD)",
+        "sentimento": "Sentimento",
+        "checklist_score": "Score",
         "motivo_stop": "Motivo Stop",
         "erro_comum": "Erro Comum",
         "licao_do_dia": "Lição",
@@ -195,6 +238,10 @@ def show_history() -> None:
     for col in [col_erro, col_motivo, col_licao, col_img]:
         df_edit[col] = df_edit[col].fillna("").astype(str)
 
+    # Garantir que sentimentos nulos mostrem "Não Registrado" na UI
+    if "Sentimento" in df_edit.columns:
+        df_edit["Sentimento"] = df_edit["Sentimento"].fillna("Não Registrado")
+
     if "Data" in df_edit.columns:
         df_edit["Data"] = pd.to_datetime(df_edit["Data"], errors='coerce')
         df_edit = df_edit.sort_values(by="Data", ascending=False)
@@ -202,12 +249,17 @@ def show_history() -> None:
 
     column_config = {
         "Data": st.column_config.DateColumn("Data", format="DD/MM/YYYY"),
+        "Sessão": st.column_config.SelectboxColumn("Sessão", options=["Ásia", "Europa", "Nova York (NY)"]),
         col_motivo: st.column_config.SelectboxColumn("Motivo Stop", options=MOTIVOS_STOP),
         col_erro: st.column_config.SelectboxColumn("Erro Comum", options=ERROS_COMUNS),
         col_licao: st.column_config.TextColumn("Lição", width="medium"),
         col_img: st.column_config.TextColumn("Link Imagem", width="medium"),
         "Resultado ($)": st.column_config.NumberColumn("Resultado ($)", format="$%.2f", disabled=True),
         "Resultado (RR)": st.column_config.ProgressColumn("Resultado (RR)", format="%.2f R", min_value=-2.0, max_value=10.0),
+        "MFE (RR)": st.column_config.NumberColumn("MFE (RR)", format="%.1f"),
+        "MAE (DD)": st.column_config.NumberColumn("MAE (DD)", format="%.1f"),
+        "Sentimento": st.column_config.SelectboxColumn("Sentimento", options=["Normal", "Ganância", "Vingança", "Medo", "Hesitação", "Excesso de Confiança"]),
+        "Score": st.column_config.NumberColumn("Score", min_value=1, max_value=8, step=1),
         "Ação": st.column_config.TextColumn("Ação", disabled=True, width="medium"),
         "id": None
     }
@@ -247,10 +299,42 @@ def show_history() -> None:
                         # Se motivo for limpo da tela, a ação também some
                         if not motivo_val:
                             acao_val = None
+
+                        def safe_float(val):
+                            if pd.isna(val) or val == "" or str(val).lower() == "nan":
+                                return None
+                            try:
+                                return float(val)
+                            except:
+                                return None
+
+                        def safe_int(val):
+                            if pd.isna(val) or val == "" or str(val).lower() == "nan":
+                                return None
+                            try:
+                                # Converte para float primeiro para suportar "score.0" vindo do editor
+                                return int(float(val))
+                            except:
+                                return None
+
+                        sent_val = row.get(rename_map["sentimento"])
+                        if pd.isna(sent_val) or not str(sent_val).strip() or str(sent_val).lower() == "nan":
+                            sent_val = "Não Registrado"
+                            
+                        mae_val = safe_float(row.get(rename_map["mae"]))
+                        res_r_val = safe_float(row.get(rename_map["resultado_r"]))
+                        
+                        if mae_val == 0.0 or (res_r_val is not None and res_r_val <= 0):
+                            mae_val = None
                             
                         update_trade(
                             tid,
-                            setup=row.get(col_setup) or None,
+                            setup=row.get(rename_map["setup"]) or None,
+                            session=row.get(rename_map["session"]) or None,
+                            mfe=safe_float(row.get(rename_map["mfe"])),
+                            mae=safe_float(row.get(rename_map["mae"])),
+                            sentimento=str(sent_val),
+                            checklist_score=safe_int(row.get(rename_map["checklist_score"])),
                             erro_comum=erro_val or None,
                             motivo_stop=motivo_val or None,
                             licao_do_dia=str(row.get(col_licao, "") or "").strip() or None,
