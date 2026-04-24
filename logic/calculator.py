@@ -216,12 +216,13 @@ def get_accumulated_series(
     df_diario = df_norm.groupby(pd.to_datetime(df_norm[DATA_COL]).dt.date)[col].sum().reset_index()
     df_diario.columns = [DATA_COL, col]
     
+    df_diario["pnl"] = df_diario[col]
     df_diario["acumulado"] = df_diario[col].cumsum() + initial_balance
     
     anchor_date = pd.to_datetime(start_date).date() if start_date is not None else df_diario[DATA_COL].iloc[0]
     
-    initial_row = pd.DataFrame([{DATA_COL: anchor_date, "acumulado": initial_balance}])
-    res = pd.concat([initial_row, df_diario[[DATA_COL, "acumulado"]]], ignore_index=True)
+    initial_row = pd.DataFrame([{DATA_COL: anchor_date, "acumulado": initial_balance, "pnl": 0.0}])
+    res = pd.concat([initial_row, df_diario[[DATA_COL, "acumulado", "pnl"]]], ignore_index=True)
     res = res.sort_values(DATA_COL)
     
     return res

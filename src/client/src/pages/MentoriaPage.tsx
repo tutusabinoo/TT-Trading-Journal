@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '../hooks/useAuth';
-import NeonStatCard from '../components/Dashboard/NeonStatCard';
+import StatCard from '../components/Dashboard/StatCard';
 import { 
   Loader2, 
   Users, 
@@ -158,28 +158,28 @@ const MentoriaPage = () => {
                 <div className="space-y-10">
                   {/* Stats Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    <NeonStatCard 
+                    <StatCard 
                       label="Assertividade" 
                       value={`${fmt(menteeSummary.win_rate)}%`} 
                       icon={Target} 
                       type="positive"
                       subValue={`Liquid: ${fmt(menteeSummary.liquid_win_rate)}%`}
                     />
-                    <NeonStatCard 
+                    <StatCard 
                       label="PnL Técnico" 
                       value={`${fmt(menteeSummary.total_r)}R`} 
                       icon={TrendingUp} 
                       type="positive"
                       subValue="Acumulado total"
                     />
-                    <NeonStatCard 
+                    <StatCard 
                       label="Expectativa" 
                       value={`${fmt(menteeSummary.expectancy, 2)}R`} 
                       icon={Zap} 
                       type="positive"
                       subValue="Retorno p/ trade"
                     />
-                    <NeonStatCard 
+                    <StatCard 
                       label="Profit Factor" 
                       value={fmt(menteeSummary.profit_factor, 2)} 
                       icon={Layers} 

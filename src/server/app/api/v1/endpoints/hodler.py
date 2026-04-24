@@ -28,7 +28,7 @@ async def get_history(user = Depends(get_current_user)):
 @router.post("/launch")
 async def launch_hold(hold: HoldCreate, user = Depends(get_current_user)):
     user_id = user.get("uid")
-    hold_data = hold.dict()
+    hold_data = hold.model_dump()
     hold_data["data"] = hold_data["data"].isoformat()
     doc_id = save_hold(user_id, hold_data)
     return {"status": "success", "id": doc_id}

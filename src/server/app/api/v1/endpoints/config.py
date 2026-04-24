@@ -20,7 +20,7 @@ class UserConfigUpdate(BaseModel):
 
 class SubAccountCreate(BaseModel):
     nome: str
-    valor_risco_usd: float
+    tamanho_banca_usd: float
     risco_pct: float
 
 @router.get("/me")
@@ -40,7 +40,7 @@ async def get_my_config(user = Depends(get_current_user)):
 @router.post("/me")
 async def update_my_config(update: UserConfigUpdate, user = Depends(get_current_user)):
     user_id = user.get("uid")
-    save_user_config(user_id, update.dict(exclude_unset=True))
+    save_user_config(user_id, update.model_dump(exclude_unset=True))
     return {"status": "success"}
 
 @router.get("/accounts")
@@ -51,7 +51,7 @@ async def list_accounts(user = Depends(get_current_user)):
 @router.post("/accounts")
 async def create_account(acc: SubAccountCreate, user = Depends(get_current_user)):
     user_id = user.get("uid")
-    acc_id = save_sub_account(user_id, acc.dict())
+    acc_id = save_sub_account(user_id, acc.model_dump())
     return {"id": acc_id, "status": "success"}
 
 @router.delete("/accounts/{account_id}")

@@ -120,8 +120,8 @@ def get_accumulated_series(df: pd.DataFrame, use_r: bool = True, valor_risco_usd
     df_diario.columns = [DATA_COL, col]
     df_diario["acumulado"] = df_diario[col].cumsum() + initial_balance
     anchor_date = pd.to_datetime(start_date).date() if start_date is not None else df_diario[DATA_COL].iloc[0]
-    initial_row = pd.DataFrame([{DATA_COL: anchor_date, "acumulado": initial_balance}])
-    res = pd.concat([initial_row, df_diario[[DATA_COL, "acumulado"]]], ignore_index=True)
+    initial_row = pd.DataFrame([{DATA_COL: anchor_date, col: 0, "acumulado": initial_balance}])
+    res = pd.concat([initial_row, df_diario[[DATA_COL, col, "acumulado"]]], ignore_index=True)
     res = res.sort_values(DATA_COL)
     return res
 
@@ -161,3 +161,109 @@ def calculate_meta_progression(df: pd.DataFrame, target_rr: float = 2.0) -> dict
         "next_10": get_needed(10),
         "next_50": get_needed(50)
     }
+
+def calculate_avg_mfe_winners(df: pd.DataFrame) -> float:
+    if df.empty or 'mfe' not in df.columns:
+        return 0.0
+    winners = df[df[RESULTADO_R_COL] > 0]
+    if winners.empty:
+        return 0.0
+    return float(winners['mfe'].mean())
+
+def calculate_avg_mae_winners(df: pd.DataFrame) -> float:
+    if df.empty or 'mae' not in df.columns:
+        return 0.0
+    winners = df[df[RESULTADO_R_COL] > 0]
+    if winners.empty:
+        return 0.0
+    return float(winners['mae'].abs().mean())
+
+def calculate_avg_mfe_losers(df: pd.DataFrame) -> float:
+    if df.empty or 'mfe' not in df.columns:
+        return 0.0
+    losers = df[df[RESULTADO_R_COL] <= 0]
+    if losers.empty:
+        return 0.0
+    return float(losers['mfe'].mean())
+
+def calculate_avg_r_winners(df: pd.DataFrame) -> float:
+    if df.empty or RESULTADO_R_COL not in df.columns:
+        return 0.0
+    winners = df[df[RESULTADO_R_COL] > 0]
+    if winners.empty:
+        return 0.0
+    return float(winners[RESULTADO_R_COL].mean())
+
+def calculate_sentiment_distribution(df: pd.DataFrame) -> list:
+    """Calcula a frequência de cada sentimento (Normal, Hesitante, Medo)."""
+    if df.empty or 'sentimento' not in df.columns:
+        return []
+    
+    # Filtra valores vazios ou nulos
+    df_sent = df[df['sentimento'].notna() & (df['sentimento'] != "")]
+    if df_sent.empty:
+        return []
+        
+    counts = df_sent['sentimento'].value_counts().reset_index()
+    counts.columns = ['name', 'value']
+    return counts.to_dict(orient="records")
+
+def calculate_pnl_by_checklist(df: pd.DataFrame) -> list:
+    """Calcula o PnL acumulado por score de checklist (0-10)."""
+    # Tenta encontrar a coluna de checklist
+    col_name = None
+    for c in ['score_checklist', 'checklist_score', 'score', 'check_score']:
+        if c in df.columns:
+            col_name = c
+            break
+    
+    if df.empty or not col_name:
+        return []
+        
+    df_check = df.copy()
+    
+    # Função para extrair score numérico (trata "8/10", "8", 8)
+    def parse_score(val):
+        if pd.isna(val) or val == "": return None
+        if isinstance(val, (int, float)): return val
+        if isinstance(val, str):
+            if "/" in val:
+                try:
+                    parts = val.split("/")
+                    return float(parts[0])
+                except: return None
+            try: return float(val)
+            except: return None
+        return None
+
+    df_check['parsed_score'] = df_check[col_name].apply(parse_score)
+    df_check = df_check[df_check['parsed_score'].notna()]
+    
+    if df_check.empty:
+        return []
+        
+    # Agrupa por score e soma PnL
+    by_score = df_check.groupby('parsed_score')[RESULTADO_R_COL].sum().reset_index()
+    by_score.columns = ['score', 'resultado_r']
+    
+    # Arredonda o score para inteiro para o grid 0-10
+    by_score['score'] = by_score['score'].round().astype(int)
+    by_score = by_score.groupby('score')['resultado_r'].sum().reset_index()
+    
+    # Garante que todos os scores de 0 a 10 apareçam
+    all_scores = pd.DataFrame({'score': range(0, 11)})
+    final = pd.merge(all_scores, by_score, on='score', how='left').fillna(0)
+    
+    return final[['score', 'resultado_r']].to_dict(orient="records")
+
+def get_daily_pnl(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: float = 1.0) -> pd.DataFrame:
+    """Retorna PnL agregado por dia (para calendário de performance)."""
+    if df.empty:
+        return pd.DataFrame(columns=[DATA_COL, "pnl", "dia_ganhou"])
+
+    df_norm = _normalize_df(df, use_r=use_r, valor_risco_usd=valor_risco_usd)
+    col = RESULTADO_R_COL if use_r else RESULTADO_USD_COL
+    daily = df_norm.groupby(pd.to_datetime(df_norm[DATA_COL]).dt.date)[col].sum().reset_index()
+    daily.columns = [DATA_COL, "pnl"]
+    daily["dia_ganhou"] = daily["pnl"] > 0
+    return daily

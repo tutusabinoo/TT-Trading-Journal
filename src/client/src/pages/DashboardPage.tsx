@@ -1,556 +1,593 @@
-import { useEffect, useState, useCallback } from 'react';
-import axios from 'axios';
-import { useAuth } from '../hooks/useAuth';
-import { useAccounts } from '../contexts/AccountContext';
-import NeonStatCard from '../components/Dashboard/NeonStatCard';
-import EquityChart from '../components/Dashboard/EquityChart';
-import TradeGallery from '../components/Dashboard/TradeGallery';
-import { useTrades } from '../hooks/useTrades';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
+  TrendingUp, 
+  TrendingDown, 
+  Target, 
+  Calendar, 
+  Filter, 
+  PieChart as PieIcon, 
+  Activity, 
+  ArrowUpCircle, 
+  ArrowDownCircle, 
+  AlertCircle,
+  FileText,
+  Bot,
+  Loader2,
+  ChevronRight,
+  Maximize2,
+  BookOpen,
+  Info,
+  Smile,
+  BarChart3,
+  Flame,
+  CheckCircle2,
+  ChevronLeft,
+} from 'lucide-react';
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
+import { ptBR } from 'date-fns/locale';
+import { 
+  LineChart, 
+  Line, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip as ReTooltip, 
+  ResponsiveContainer, 
+  AreaChart, 
+  Area, 
+  BarChart, 
+  Bar, 
+  Cell, 
   PieChart as RechartsPieChart, 
   Pie, 
-  Cell, 
-  Tooltip as ReTooltip, 
-  ResponsiveContainer,
-  Legend,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid
+  Legend
 } from 'recharts';
-import { 
-  Loader2, 
-  LayoutDashboard, 
-  TrendingUp, 
-  Target, 
-  Zap, 
-  ArrowDownCircle, 
-  Layers,
-  Calendar,
-  AlertCircle,
-  BookOpen,
-  Bot
-} from 'lucide-react';
+import api from '../services/api';
+import StatCard from '../components/Dashboard/StatCard';
+import ProfessionalCalendar from '../components/Dashboard/ProfessionalCalendar';
+import TradeGallery from '../components/Dashboard/TradeGallery';
+import { useAccounts } from '../contexts/AccountContext';
 
-const COLORS = ['#39ff14', '#3b82f6', '#f59e0b', '#ff4040', '#8b5cf6', '#ec4899'];
+const PIE_COLORS = ['#60B4FF', '#8884d8', '#82ca9d', '#ffbb28', '#ff8042', '#a4de6c'];
 
-const DashboardPage = () => {
-  const { user, token } = useAuth();
-  const { activeAccountId } = useAccounts();
-  const { trades: liveTrades } = useTrades();
+const DashboardPage: React.FC = () => {
+  const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [useR, setUseR] = useState<boolean>(true);
-  const [filters, setFilters] = useState({
-    startDate: '',
-    endDate: '',
-    setup: ''
-  });
-  
-  const [data, setData] = useState<any>({
-    summary: {
-      win_rate: 0,
-      profit_factor: 0,
-      expectancy: 0,
-      max_drawdown: 0,
-      total_trades: 0,
-      avg_r: 0,
-      total_r: 0,
-      liquid_win_rate: 0,
-      meta_2_0: { next_10: 0, next_50: 0 }
-    },
-    analytics: {
-      by_asset: [],
-      by_day: [],
-      by_setup: [],
-      errors_freq: [],
-      stops_freq: []
-    },
-    trades: [],
-    equityCurve: []
-  });
+  const [error, setError] = useState<string | null>(null);
+  const [useR, setUseR] = useState(true);
+  const [dateRange, setDateRange] = useState('Padrão');
+  const [customStart, setCustomStart] = useState('');
+  const [customEnd, setCustomEnd] = useState('');
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [requestingAi, setRequestingAi] = useState(false);
+  const [mentorLoading, setMentorLoading] = useState<string | null>(null);
+  const [lessonPage, setLessonPage] = useState(0);
+  const lessonsPerPage = 8;
 
-  const fetchData = useCallback(async () => {
-    if (!user || !token) return;
+  const { activeAccountId } = useAccounts();
+
+  const filteredTrades = useMemo(() => {
+    if (!data?.trades) return [];
+    if (!selectedDate) return data.trades;
+    return data.trades.filter((t: any) => t.data && t.data.startsWith(selectedDate));
+  }, [data?.trades, selectedDate]);
+
+  const fetchDashboardData = async () => {
+    if (!activeAccountId) {
+      setLoading(false);
+      return;
+    }
     
+    setLoading(true);
     try {
-      setLoading(true);
-      const headers = { Authorization: `Bearer ${token}` };
-      
-      const params: any = { use_r: useR };
-      if (activeAccountId) params.sub_account_id = activeAccountId;
-      if (filters.startDate) params.start_date = filters.startDate;
-      if (filters.endDate) params.end_date = filters.endDate;
+      let start_date = "";
+      let end_date = "";
 
-      const [summaryRes, analyticsRes, tradesRes, curveRes] = await Promise.all([
-        axios.get('http://localhost:8000/api/v1/dashboard/summary', { headers, params }),
-        axios.get('http://localhost:8000/api/v1/dashboard/analytics', { headers, params }),
-        axios.get('http://localhost:8000/api/v1/dashboard/trades', { headers, params: { ...params, limit: 12 } }),
-        axios.get('http://localhost:8000/api/v1/dashboard/equity-curve', { headers, params })
+      if (dateRange === 'Mensal') {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth(), 1);
+        const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        start_date = start.toISOString().split('T')[0];
+        end_date = end.toISOString().split('T')[0];
+      } else if (dateRange === 'Personalizado') {
+        start_date = customStart;
+        end_date = customEnd;
+      }
+
+      const params = `use_r=${useR}&sub_account_id=${activeAccountId}&start_date=${start_date}&end_date=${end_date}`;
+      
+      const [summaryRes, analyticsRes, tradesRes] = await Promise.all([
+        api.get(`/dashboard/summary?${params}`),
+        api.get(`/dashboard/analytics?${params}`),
+        api.get(`/dashboard/trades?${params}&limit=100`)
       ]);
 
-      setData((prev: any) => ({
-        ...prev,
-        summary: summaryRes.data,
-        analytics: analyticsRes.data,
+      setData({
+        summary: summaryRes.data || {},
+        analytics: analyticsRes.data || {},
         trades: tradesRes.data || [],
-        equityCurve: curveRes.data || []
-      }));
-    } catch (error) {
-      console.error("Error fetching dashboard data:", error);
+        equityCurve: analyticsRes.data?.equity_curve || []
+      });
+      setError(null);
+    } catch (err) {
+      console.error("Error fetching dashboard data:", err);
+      setError("Falha ao carregar dados do terminal.");
     } finally {
       setLoading(false);
     }
-  }, [user, token, activeAccountId, filters, useR]);
+  };
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    fetchDashboardData();
+  }, [useR, dateRange, activeAccountId, customStart, customEnd]);
 
-  const fmt = (val: any, decimals: number = 1) => {
-    if (val === undefined || val === null || isNaN(val)) return "0.0";
+  const handleConcluirAcao = async (tradeId: string) => {
+    try {
+      await api.post(`/trades/${tradeId}/concluir-acao`);
+      setData((prev: any) => ({
+        ...prev,
+        trades: prev.trades.map((t: any) => t.id === tradeId ? { ...t, acao_concluida: 1 } : t)
+      }));
+    } catch (err) {
+      console.error("Erro ao concluir ação:", err);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    try {
+      setLoading(true);
+      const response = await api.get('/dashboard/report/pdf', { 
+        params: { sub_account_id: activeAccountId, use_r: useR },
+        responseType: 'blob' 
+      });
+      
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Relatorio_TT_${new Date().toISOString().split('T')[0]}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Erro ao exportar PDF:", err);
+      alert("Erro ao gerar PDF. Verifique sua conexão.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAiInsights = async () => {
+    setRequestingAi(true);
+    try {
+      const res = await api.post(`/dashboard/report/ai-insights`, {
+        sub_account_id: activeAccountId,
+        use_r: useR
+      });
+      alert("IA Insights: " + (res.data.insight || "Análise concluída. Verifique seu Diário."));
+    } catch (err) {
+      console.error("Erro ao buscar insights IA:", err);
+    } finally {
+      setRequestingAi(false);
+    }
+  };
+
+  const fmt = (val: any, decimals = 2) => {
+    if (val === null || val === undefined || isNaN(val)) return "0.00";
     return Number(val).toFixed(decimals);
   };
 
-  if (loading && !data.trades.length) {
+  if (loading && !data) {
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center text-emerald-400 gap-4">
-        <Loader2 className="w-12 h-12 animate-spin" />
-        <span className="text-xl font-black italic uppercase tracking-widest animate-pulse">
-          Auditando Terminal...
-        </span>
+      <div className="flex flex-col items-center justify-center h-[80vh] gap-4">
+        <Loader2 className="w-12 h-12 text-[#60B4FF] animate-spin" />
+        <p className="text-gray-500 font-black uppercase tracking-[0.3em] animate-pulse">Auditando Terminal...</p>
       </div>
     );
   }
 
-  // Prepara dados para o heatmap
-  const heatmapData = data.equityCurve.map((point: any) => ({
-    date: point.data.split('T')[0],
-    count: 1,
-    pnl: point.acumulado
-  }));
-
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10 animate-in fade-in duration-700 pb-20">
-      {/* Header & Filters */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-        <div className="flex items-center gap-4">
-          <div className="p-3 bg-emerald-500/10 rounded-2xl">
-            <LayoutDashboard className="w-8 h-8 text-emerald-400" />
+    <div className="p-8 max-w-[1600px] mx-auto animate-in fade-in duration-700">
+      {/* Header Section */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
+        <div>
+          <div className="flex items-center gap-3 mb-1">
+             <div className="h-8 w-1.5 bg-[#60B4FF] rounded-full" />
+             <h1 className="text-4xl font-black text-white uppercase tracking-tighter italic">Trading Terminal</h1>
           </div>
-          <div>
-            <h1 className="text-4xl font-black text-white uppercase tracking-tighter italic leading-none">Terminal de Performance</h1>
-            <p className="text-gray-500 font-medium mt-1">Visão analítica profunda das suas métricas operacionais.</p>
-          </div>
+          <p className="text-gray-500 font-bold uppercase tracking-widest text-[10px] ml-5">Institutional Grade Performance Analysis</p>
         </div>
 
-        <div className="flex flex-col md:flex-row items-center gap-4">
-          <div className="flex items-center bg-[#12151b] p-1 border border-white/10 rounded-2xl">
-            <button 
-              onClick={() => setUseR(true)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${useR ? 'bg-emerald-500 text-dark shadow-emerald-500/20' : 'text-gray-500 hover:text-white'}`}
-            >
-              Acumulado em R
-            </button>
-            <button 
-              onClick={() => setUseR(false)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${!useR ? 'bg-emerald-500 text-dark shadow-emerald-500/20' : 'text-gray-500 hover:text-white'}`}
-            >
-              Acumulado em USD
-            </button>
+        <div className="flex flex-wrap items-center gap-4 bg-[#161b22] p-2 rounded-2xl border border-white/5 shadow-2xl">
+          <div className="flex bg-[#0e1117] rounded-xl p-1 border border-white/5">
+            {['Padrão', 'Mensal', 'Personalizado'].map(mode => (
+              <button
+                key={mode}
+                onClick={() => setDateRange(mode)}
+                className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${dateRange === mode ? 'bg-[#60B4FF] text-dark shadow-lg' : 'text-gray-500 hover:text-white'}`}
+              >
+                {mode}
+              </button>
+            ))}
           </div>
+
+          {dateRange === 'Personalizado' && (
+            <div className="flex items-center gap-2 px-4 py-1.5 bg-[#0e1117] rounded-xl border border-white/5 animate-in slide-in-from-right duration-300">
+              <DatePicker
+                selectsRange={true}
+                startDate={customStart ? new Date(customStart + 'T12:00:00') : null}
+                endDate={customEnd ? new Date(customEnd + 'T12:00:00') : null}
+                onChange={(update: [Date | null, Date | null]) => {
+                  const [start, end] = update;
+                  setCustomStart(start ? start.toISOString().split('T')[0] : '');
+                  setCustomEnd(end ? end.toISOString().split('T')[0] : '');
+                }}
+                locale={ptBR}
+                dateFormat="dd/MM/yyyy"
+                placeholderText="Selecionar Período"
+                className="bg-transparent border-none text-[10px] font-black text-[#60B4FF] focus:ring-0 uppercase cursor-pointer w-44"
+              />
+            </div>
+          )}
           
-          <div className="flex flex-wrap items-center gap-3 bg-white/5 p-2 rounded-2xl border border-white/5">
-            <div className="flex items-center gap-2 px-3 border-r border-white/10">
-              <Calendar className="w-4 h-4 text-gray-500" />
-              <input 
-                type="date" 
-                value={filters.startDate}
-                onChange={(e) => setFilters(f => ({...f, startDate: e.target.value}))}
-                className="bg-transparent text-xs text-white focus:outline-none"
-              />
-              <span className="text-gray-600">até</span>
-              <input 
-                type="date" 
-                value={filters.endDate}
-                onChange={(e) => setFilters(f => ({...f, endDate: e.target.value}))}
-                className="bg-transparent text-xs text-white focus:outline-none"
-              />
-            </div>
-            <button 
-              onClick={() => {
-                const now = new Date();
-                const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-                const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
-                setFilters({startDate: startOfMonth, endDate: endOfMonth, setup: ''});
-              }}
-              className="px-3 py-1 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all"
-            >
-              Mês Base
-            </button>
-            <button 
-              onClick={() => setFilters({startDate: '', endDate: '', setup: ''})}
-              className="px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-400 text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all"
-            >
-              Limpar
-            </button>
-          </div>
+          <button 
+            onClick={() => setUseR(!useR)}
+            className="flex items-center gap-2 px-4 py-2 bg-[#0e1117] rounded-xl border border-white/5 text-[10px] font-black uppercase tracking-widest text-[#60B4FF] hover:bg-white/5 transition-all"
+          >
+            {useR ? 'Visualizando em R' : 'Visualizando em $'}
+          </button>
         </div>
       </div>
 
-      {/* Primary Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <NeonStatCard 
+      {/* 1. Summary Cards (Métricas principais) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+        <StatCard 
+          label="Total Acumulado" 
+          value={`${useR ? '' : '$'}${fmt(data?.summary?.total_r, 1)}${useR ? 'R' : ''}`}
+          icon={TrendingUp}
+          type="positive"
+          subValue="Resultado Líquido"
+        />
+        <StatCard 
           label="Win Rate" 
-          value={`${fmt(data.summary?.win_rate)}%`} 
-          icon={Target} 
-          type={(data.summary?.win_rate ?? 0) >= 50 ? 'positive' : 'negative'}
-          subValue={`Liquid WR: ${fmt(data.summary?.liquid_win_rate)}%`}
+          value={`${fmt(data?.summary?.win_rate, 1)}%`}
+          icon={Activity}
+          type="neutral"
+          subValue={`${data?.summary?.total_trades || 0} Operações Totais`}
         />
-        <NeonStatCard 
-          label="Lucro Acumulado" 
-          value={`${useR ? '' : '$'}${fmt(data.summary?.total_r)}${useR ? 'R' : ''}`} 
-          icon={TrendingUp} 
-          type={(data.summary?.total_r ?? 0) >= 0 ? 'positive' : 'negative'}
-          subValue="Resultado técnico total"
+        <StatCard 
+          label="Expectativa" 
+          value={`${fmt(data?.summary?.expectancy, 2)}R`}
+          icon={Target}
+          type="neutral"
+          subValue="Por Operação"
         />
-        <NeonStatCard 
-          label={`Expectativa Matemática${useR ? ' (R)' : ' (USD)'}`} 
-          value={`${useR ? '' : '$'}${fmt(data.summary?.expectancy, 2)}${useR ? 'R' : ''}`} 
-          icon={Zap} 
-          type={(data.summary?.expectancy ?? 0) >= 1 ? 'positive' : 'negative'}
-          subValue="Retorno médio por trade"
-        />
-        <NeonStatCard 
-          label="Profit Factor" 
-          value={fmt(data.summary?.profit_factor, 2)} 
-          icon={Layers} 
-          type={(data.summary?.profit_factor ?? 0) >= 2 ? 'positive' : 'negative'}
-          subValue="Eficiência de ganhos"
+        <StatCard 
+          label="Fator de Lucro (PF)" 
+          value={fmt(data?.summary?.profit_factor, 2)}
+          icon={TrendingUp}
+          type="positive"
+          subValue="Ratio Ganhos / Perdas"
         />
       </div>
 
-      {/* Meta 2.0 Row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
-        <div className="bg-gradient-to-r from-emerald-500/10 to-transparent border border-emerald-500/20 rounded-3xl p-6 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-              <Zap className="text-dark w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="text-emerald-400 font-black italic uppercase text-sm tracking-widest">Meta 2.0 Evolution (Próx. 10)</h4>
-              <p className="text-gray-400 text-xs">R necessário p/ atingir média 2.0</p>
-            </div>
-          </div>
-          <div className="text-right">
-            <span className="text-3xl font-black text-white italic">{fmt(data.summary?.meta_2_0?.next_10, 2)} R</span>
-          </div>
-        </div>
-        <div className="bg-gradient-to-r from-blue-500/10 to-transparent border border-blue-500/20 rounded-3xl p-6 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-blue-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
-              <Zap className="text-white w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="text-blue-400 font-black italic uppercase text-sm tracking-widest">Meta 2.0 Evolution (Próx. 50)</h4>
-              <p className="text-gray-400 text-xs">R necessário p/ manutenção</p>
-            </div>
-          </div>
-          <div className="text-right">
-            <span className="text-3xl font-black text-white italic">{fmt(data.summary?.meta_2_0?.next_50, 2)} R</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Curva de Capital (L) & Performance por Setup (R) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-10">
-        <div className="lg:col-span-2">
-           <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 h-full shadow-2xl">
-              <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider flex items-center gap-2 italic">
-                <TrendingUp className="w-5 h-5 text-emerald-400" /> Curva de Capital (R)
-              </h3>
-              <EquityChart data={data.equityCurve} />
-           </div>
-        </div>
-        <div className="lg:col-span-1">
-           <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 h-full shadow-xl">
-              <h3 className="text-xl font-bold text-white mb-6 uppercase tracking-wider flex items-center gap-2 italic">
-                 <Layers className="w-5 h-5 text-blue-400" /> Setups
-              </h3>
-              <div className="h-[300px]">
-                {data.analytics.by_setup.length > 0 ? (
-                   <ResponsiveContainer width="100%" height="100%">
-                     <BarChart data={data.analytics.by_setup} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                       <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
-                       <XAxis dataKey="setup" stroke="#718096" fontSize={10} tickLine={false} axisLine={false} />
-                       <YAxis stroke="#718096" fontSize={10} tickLine={false} axisLine={false} />
-                       <ReTooltip 
-                         cursor={{fill: '#ffffff05'}}
-                         contentStyle={{ backgroundColor: '#1a1e23', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
-                         itemStyle={{ color: '#fff', fontSize: '12px' }}
-                       />
-                       <Bar dataKey="resultado_r" fill="#3b82f6" radius={[4, 4, 0, 0]} name={`Resultado (${useR ? 'R' : 'USD'})`} />
-                     </BarChart>
-                   </ResponsiveContainer>
-                ) : (
-                   <div className="h-full flex items-center justify-center text-gray-600 text-sm italic">Sem dados de Setups</div>
-                )}
-              </div>
-           </div>
-        </div>
-      </div>
-
-      {/* Performance Heatmap */}
-      {/* <div className="mb-10">
-        <PerformanceHeatmap data={heatmapData} />
-      </div> */}
-
-      <div className="mb-10">
-        <hr className="border-white/5 border-t-2" />
-        <h2 className="text-2xl font-black text-white mt-8 mb-6 italic uppercase tracking-widest text-center">Erros, Ações e Stops</h2>
-      </div>
-
-      {/* Qualitative Analytics Section (Errors & Stops) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-        {/* Error Chart */}
-        <div className="bg-white/5 border border-white/5 rounded-3xl p-8 backdrop-blur-sm">
-          <div className="flex items-center gap-3 mb-8">
-            <AlertCircle className="text-red-400 w-5 h-5" />
-            <h3 className="text-lg font-bold text-white uppercase tracking-widest italic">Análise de Erros Comuns</h3>
-          </div>
-          {data.analytics.errors_freq.length > 0 ? (
-            <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <RechartsPieChart>
-                  <Pie
-                    data={data.analytics.errors_freq}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    paddingAngle={5}
-                    dataKey="value"
-                  >
-                    {data.analytics.errors_freq.map((_: any, index: number) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <ReTooltip 
-                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
-                    itemStyle={{ color: '#fff', fontSize: '12px' }}
-                  />
-                  <Legend verticalAlign="bottom" height={36}/>
-                </RechartsPieChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <div className="h-[300px] flex items-center justify-center text-gray-600 text-sm italic">
-              Nenhum erro registrado no período.
-            </div>
-          )}
-        </div>
-
-        {/* Stops Reasons Chart */}
-        <div className="bg-white/5 border border-white/5 rounded-3xl p-8 backdrop-blur-sm">
-          <div className="flex items-center gap-3 mb-8">
-            <Target className="text-emerald-400 w-5 h-5" />
-            <h3 className="text-lg font-bold text-white uppercase tracking-widest italic">Motivos de Stop</h3>
-          </div>
-          {data.analytics.stops_freq.length > 0 ? (
-            <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <RechartsPieChart>
-                  <Pie
-                    data={data.analytics.stops_freq}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    paddingAngle={5}
-                    dataKey="value"
-                  >
-                    {data.analytics.stops_freq.map((_: any, index: number) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[(index + 2) % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <ReTooltip 
-                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
-                    itemStyle={{ color: '#fff', fontSize: '12px' }}
-                  />
-                  <Legend verticalAlign="bottom" height={36}/>
-                </RechartsPieChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <div className="h-[300px] flex items-center justify-center text-gray-600 text-sm italic">
-              Dados insuficientes para análise de stops.
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Ações Corretivas Pendentes */}
-      <div className="mb-8 bg-white/5 border border-white/5 rounded-3xl p-8 backdrop-blur-sm">
-        <div className="flex items-center gap-3 mb-8">
-          <AlertCircle className="text-amber-400 w-6 h-6" />
-          <h3 className="text-xl font-bold text-white uppercase tracking-widest italic">Ações Corretivas Pendentes</h3>
-        </div>
-        <div className="space-y-4">
-          {liveTrades?.filter((t: any) => t.acao && t.acao !== "OK" && !t.acao_concluida).length > 0 ? (
-            liveTrades.filter((t: any) => t.acao && t.acao !== "OK" && !t.acao_concluida).map((trade: any) => (
-              <div key={trade.id} className="flex items-center justify-between p-4 bg-[#0e1117] border border-white/5 rounded-2xl">
-                <div>
-                   <span className="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-1">
-                     {new Date(trade.data).toLocaleDateString('pt-BR')} • {trade.ativo}
-                   </span>
-                   <span className="text-sm font-bold text-amber-400">{trade.acao}</span>
-                </div>
-                <button
-                  onClick={async () => {
-                    if(!window.confirm("Marcar ação corretiva como concluída?")) return;
-                    try {
-                      await axios.put(`http://localhost:8000/api/v1/trades/${trade.id}`, { acao_concluida: 1 }, {
-                        headers: { Authorization: `Bearer ${token}` }
-                      });
-                      fetchData();
-                    } catch (e) {
-                      console.error("Erro ao marcar acao como concluida", e);
-                    }
-                  }}
-                  className="px-4 py-2 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-bold uppercase tracking-widest rounded-xl hover:bg-emerald-500/20 transition-all"
-                >
-                  Concluir
-                </button>
-              </div>
-            ))
-          ) : (
-             <div className="text-gray-500 italic text-sm font-medium">Tudo limpo! Nenhuma penalidade ou ação corretiva pendente no momento.</div>
-          )}
-        </div>
-      </div>
-
-      {/* Diário de Lições Recentes */}
-      <div className="mb-10 bg-white/5 border border-white/5 rounded-3xl p-8 backdrop-blur-sm">
-        <div className="flex items-center gap-3 mb-8">
-          <BookOpen className="text-blue-400 w-6 h-6" />
-          <h3 className="text-xl font-bold text-white uppercase tracking-widest italic">Diário de Lições Recentes</h3>
-        </div>
-        <div className="space-y-6">
-          {liveTrades?.filter((t: any) => t.licao_do_dia && t.licao_do_dia.trim() !== "").length > 0 ? (
-            liveTrades.filter((t: any) => t.licao_do_dia && t.licao_do_dia.trim() !== "").slice(0, 5).map((trade: any) => (
-              <div key={`lesson-${trade.id}`} className="flex flex-col p-6 bg-[#0e1117] border border-white/5 rounded-2xl gap-4 group hover:border-blue-500/20 transition-all">
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center flex-shrink-0 mt-1 uppercase text-blue-400 font-bold border border-blue-500/20">
-                     L
+      {/* 2. Process Metrics (MFE/MAE/Sentimento/Checklist) */}
+      <div className="bg-[#161b22] border border-white/5 rounded-3xl p-8 mb-10 shadow-xl">
+        <h3 className="text-xl font-black text-white mb-10 uppercase tracking-widest italic flex items-center gap-2">
+          <Activity className="w-6 h-6 text-[#60B4FF]" /> Métricas de Processo e Risco
+        </h3>
+        
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-[#0e1117] border border-white/5 rounded-2xl p-6">
+                <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-4">MFE Vencedores</h4>
+                <div className="flex justify-between items-end">
+                  <div>
+                    <p className="text-[10px] text-gray-600 font-bold uppercase">MFE Médio</p>
+                    <p className="text-2xl font-black text-white">{fmt(data?.summary?.avg_mfe_winners, 1)}R</p>
                   </div>
-                  <div className="flex-1">
-                     <span className="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-2">
-                       {new Date(trade.data).toLocaleDateString('pt-BR')} • {trade.ativo}
-                     </span>
-                     <p className="text-sm font-medium text-gray-300 italic">"{trade.licao_do_dia}"</p>
+                  <div className="text-right">
+                    <p className="text-[10px] text-gray-600 font-bold uppercase">RR Médio</p>
+                    <p className="text-2xl font-black text-[#60B4FF]">{fmt(data?.summary?.avg_r_winners, 1)}R</p>
                   </div>
                 </div>
-
-                {trade.mentor_feedback && (
-                  <div className="flex items-start gap-4 ml-8 mt-2">
-                    <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center flex-shrink-0 mt-1">
-                       <Bot className="w-4 h-4 text-emerald-400" />
-                    </div>
-                    <div className="flex-1 bg-emerald-500/5 border border-emerald-500/10 rounded-2xl p-4">
-                       <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest block mb-2">Feedback do Mentor IA</span>
-                       <p className="text-xs font-medium text-gray-300 leading-relaxed">{trade.mentor_feedback}</p>
-                    </div>
-                  </div>
-                )}
-                {!trade.mentor_feedback && (
-                  <div className="ml-14 mt-2">
-                     <span className="text-[10px] text-gray-600 font-medium italic">Vá até o painel do Mentor para processar esta lição com a IA.</span>
-                  </div>
-                )}
               </div>
-            ))
-          ) : (
-             <div className="text-gray-500 italic text-sm font-medium border-2 border-dashed border-white/5 p-8 rounded-2xl text-center">
-                 Nenhuma lição registrada ainda. Que tal anotar seu maior aprendizado no próximo trade?
-             </div>
-          )}
+
+              <div className="bg-[#0e1117] border border-white/5 rounded-2xl p-6">
+                <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-4">MFE Perdedores</h4>
+                <p className="text-[10px] text-gray-600 font-bold uppercase">MFE Médio</p>
+                <p className="text-2xl font-black text-white">{fmt(data?.summary?.avg_mfe_losers, 1)}R</p>
+              </div>
+            </div>
+
+            <div className="bg-[#0e1117] border border-white/5 rounded-2xl p-6 relative group">
+              <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-4">MAE (Maximum Adverse Excursion)</h4>
+              <p className="text-[10px] text-gray-600 font-bold uppercase">MAE Médio (Vencedores)</p>
+              <p className="text-3xl font-black text-[#ff4040]">{fmt(data?.summary?.avg_mae_winners, 1)}%</p>
+            </div>
+          </div>
         </div>
       </div>
 
+      {/* 3. EquityChart (Evolução do Capital) */}
+      <div className="bg-[#161b22] border border-white/5 rounded-3xl p-8 mb-10 shadow-2xl">
+        <h3 className="text-xl font-black text-white uppercase italic tracking-widest mb-8 flex items-center gap-2">
+          <TrendingUp className="text-[#60B4FF] w-6 h-6" /> Evolução do Capital
+        </h3>
+        <div className="h-[480px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={data?.equityCurve || []}>
+              <defs>
+                <linearGradient id="colorEquity" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#60B4FF" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="#60B4FF" stopOpacity={0}/>
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="#ffffff05" vertical={false} />
+              <XAxis dataKey="data" stroke="#4a5568" fontSize={10} tickLine={false} axisLine={false} />
+              <YAxis stroke="#4a5568" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => `${val}R`} />
+              <ReTooltip 
+                contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
+                itemStyle={{ color: '#60B4FF', fontSize: '12px', fontWeight: 'bold' }}
+              />
+              <Area type="monotone" dataKey="acumulado" stroke="#60B4FF" strokeWidth={4} fillOpacity={1} fill="url(#colorEquity)" />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* 4. Diagnostic Dashboard (Sentiment & Checklist) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
+        <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8">
+          <div className="flex flex-col md:flex-row gap-8">
+            <div className="flex-1">
+              <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-6 flex items-center gap-2">
+                <Smile className="w-3 h-3 text-[#60B4FF]" /> Sentimento Operacional
+              </h4>
+              <div className="h-[350px]">
+                {data?.analytics?.sentiment_dist?.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RechartsPieChart>
+                      <Pie data={data?.analytics?.sentiment_dist} cx="40%" cy="50%" innerRadius={80} outerRadius={120} paddingAngle={5} dataKey="value">
+                        {data?.analytics?.sentiment_dist.map((_: any, index: number) => ( <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} /> ))}
+                      </Pie>
+                      <ReTooltip 
+                        contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
+                        itemStyle={{ color: '#fff' }}
+                      />
+                      <Legend layout="vertical" align="right" verticalAlign="middle" iconType="circle" wrapperStyle={{ fontSize: '11px', paddingLeft: '20px' }} />
+                    </RechartsPieChart>
+                  </ResponsiveContainer>
+                ) : <div className="h-full flex items-center justify-center text-gray-700 text-[10px] italic">Sem dados</div>}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8">
+          <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-6 flex items-center gap-2">
+            <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Performance por Checklist (RR)
+          </h4>
+          <div className="h-[350px]">
+            {data?.analytics?.checklist_pnl?.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data?.analytics?.checklist_pnl} margin={{ bottom: 30 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#ffffff05" vertical={false} />
+                  <XAxis dataKey="score" stroke="#4a5568" fontSize={10} tickLine={false} axisLine={false} label={{ value: 'Score', position: 'bottom', offset: 0, fontSize: 10, fill: '#4a5568' }} />
+                  <ReTooltip 
+                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
+                    cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                  />
+                  <Bar dataKey="resultado_r" fill="#60B4FF" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : <div className="h-full flex items-center justify-center text-gray-700 text-[10px] italic">Nenhum dado de checklist encontrado</div>}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+        <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8 lg:col-span-1">
+          <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6">Erros Comuns</h4>
+          <div className="h-[350px]">
+            {data?.analytics?.errors_freq?.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <RechartsPieChart>
+                  <Pie data={data?.analytics?.errors_freq} dataKey="value" nameKey="name" innerRadius={70} outerRadius={100} paddingAngle={5}>
+                    {data?.analytics?.errors_freq.map((_: any, index: number) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
+                  </Pie>
+                  <ReTooltip 
+                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid #1e293b', borderRadius: '8px', fontSize: '10px' }}
+                  />
+                  <Legend layout="vertical" align="right" verticalAlign="middle" iconType="circle" wrapperStyle={{ fontSize: '9px', paddingLeft: '10px' }} />
+                </RechartsPieChart>
+              </ResponsiveContainer>
+            ) : <div className="h-full flex items-center justify-center text-slate-700 text-[10px] italic">Nenhum erro</div>}
+          </div>
+        </div>
+
+        <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8 lg:col-span-1">
+          <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6">Motivos de Stop</h4>
+          <div className="h-[350px]">
+            {data?.analytics?.stops_freq?.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <RechartsPieChart>
+                  <Pie data={data?.analytics?.stops_freq} dataKey="value" nameKey="name" innerRadius={70} outerRadius={100} paddingAngle={5}>
+                    {data?.analytics?.stops_freq.map((_: any, index: number) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
+                  </Pie>
+                  <ReTooltip 
+                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid #1e293b', borderRadius: '8px', fontSize: '10px' }}
+                  />
+                  <Legend layout="vertical" align="right" verticalAlign="middle" iconType="circle" wrapperStyle={{ fontSize: '9px', paddingLeft: '10px' }} />
+                </RechartsPieChart>
+              </ResponsiveContainer>
+            ) : <div className="h-full flex items-center justify-center text-slate-700 text-[10px] italic">Sem dados</div>}
+          </div>
+        </div>
+
+        <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8 lg:col-span-1">
+          <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6 flex justify-between">
+            Ações Pendentes <span className="text-rose-500">{data?.trades?.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).length}</span>
+          </h4>
+          <div className="space-y-3 h-[350px] overflow-y-auto pr-2 custom-scrollbar">
+              {data?.trades?.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).length > 0 ? (
+                data.trades.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).map((trade: any) => (
+                  <div key={`action-${trade.id}`} className="flex items-start gap-3 p-3 bg-slate-900/40 rounded-xl border border-slate-800/50">
+                    <button onClick={() => handleConcluirAcao(trade.id)} className="mt-1 w-4 h-4 rounded border border-slate-700 hover:bg-[#60B4FF] transition-all" />
+                    <div>
+                      <p className="text-[10px] text-slate-200 leading-relaxed">{trade.acao}</p>
+                      <span className="text-[8px] text-slate-500 font-black uppercase mt-1 block">{trade.ativo} • {new Date(trade.data).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="h-full flex flex-col items-center justify-center text-slate-700 gap-3 opacity-30">
+                  <CheckCircle2 size={24} />
+                  <p className="text-[9px] uppercase font-bold tracking-widest">Tudo em dia</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. LessonsJournal (Com paginação interna a cada 8 itens) */}
+      <div className="bg-[#161b22] border border-slate-800 rounded-3xl p-8 mb-10 shadow-xl">
+        <div className="flex items-center justify-between mb-8">
+          <h3 className="text-xl font-black text-white uppercase tracking-widest italic">Diário de Lições</h3>
+          <div className="flex items-center gap-3">
+             <button onClick={() => setLessonPage(Math.max(0, lessonPage - 1))} disabled={lessonPage === 0} className="p-1 bg-[#0e1117] rounded border border-slate-800 text-slate-500 hover:text-white disabled:opacity-20"><ChevronLeft size={16} /></button>
+             <span className="text-[10px] font-mono text-[#60B4FF]">{lessonPage + 1}</span>
+             <button 
+                onClick={() => setLessonPage(lessonPage + 1)} 
+                disabled={(lessonPage + 1) * lessonsPerPage >= (data?.trades?.filter((t: any) => t.licao_do_dia && t.licao_do_dia.trim() !== "").length || 0)}
+                className="p-1 bg-[#0e1117] rounded border border-slate-800 text-slate-500 hover:text-white disabled:opacity-20"
+             >
+                <ChevronRight size={16} />
+             </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {data?.trades?.filter((t: any) => t.licao_do_dia && t.licao_do_dia.trim() !== "").length > 0 ? (
+            data.trades.filter((t: any) => t.licao_do_dia && t.licao_do_dia.trim() !== "")
+              .slice(lessonPage * lessonsPerPage, (lessonPage + 1) * lessonsPerPage)
+              .map((trade: any) => (
+                <div key={trade.id} className="p-5 bg-[#0e1117] border border-slate-800 rounded-2xl shadow-lg flex flex-col justify-between">
+                   <div>
+                     <p className="text-xs text-slate-300 italic mb-6 leading-relaxed">"{trade.licao_do_dia}"</p>
+                   </div>
+                   <div className="space-y-4">
+                     <button className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 text-[9px] font-black uppercase tracking-widest text-[#60B4FF] transition-all group">
+                        <Bot className="w-3 h-3 group-hover:scale-110 transition-transform" /> Sugestão do Mentor
+                     </button>
+                     <div className="flex justify-between text-[8px] font-black uppercase text-slate-500 border-t border-slate-800 pt-3">
+                        <span>{new Date(trade.data).toLocaleDateString()}</span>
+                        <span className="text-[#60B4FF]">{trade.ativo}</span>
+                     </div>
+                   </div>
+                </div>
+              ))
+          ) : <div className="col-span-full py-10 text-center text-slate-700 uppercase font-black text-[10px] border border-dashed border-slate-800 rounded-2xl">Aguardando reflexão...</div>}
+        </div>
+      </div>
+
+      {/* 6. PerformanceCalendar (Mapa de performance profissional) */}
       <div className="mb-10">
-        <hr className="border-white/5 border-t-2" />
-        <h2 className="text-2xl font-black text-white mt-8 mb-6 italic uppercase tracking-widest text-center">Performance por Dias e Ativos</h2>
+        <ProfessionalCalendar 
+          dailyPnl={data?.analytics?.daily_pnl || {}}
+          onDateClick={setSelectedDate}
+          selectedDate={selectedDate}
+        />
       </div>
 
-      {/* Dias e Ativos Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
-        <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 shadow-xl">
-           <h3 className="text-xl font-bold text-white mb-6 uppercase tracking-wider flex items-center gap-2 italic">
-              <Calendar className="w-5 h-5 text-purple-400" /> Por Dia da Semana
-           </h3>
-           <div className="h-[300px]">
-             {data.analytics.by_day.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.analytics.by_day} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
-                    <XAxis dataKey="dia_semana_pt" stroke="#718096" fontSize={10} tickLine={false} axisLine={false} />
-                    <YAxis stroke="#718096" fontSize={10} tickLine={false} axisLine={false} />
-                    <ReTooltip 
-                      cursor={{fill: '#ffffff05'}}
-                      contentStyle={{ backgroundColor: '#1a1e23', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
-                      itemStyle={{ color: '#fff', fontSize: '12px' }}
-                    />
-                    <Bar dataKey="resultado_r" name={`Resultado (${useR ? 'R' : 'USD'})`} radius={[4, 4, 0, 0]}>
-                       {data.analytics.by_day.map((entry: any, index: number) => (
-                           <Cell key={`cell-${index}`} fill={(entry.resultado_r as number) >= 0 ? '#39ff14' : '#ff4040'} />
-                       ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-             ) : (
-                <div className="h-full flex items-center justify-center text-gray-600 text-sm italic">Sem dados por Dia</div>
-             )}
-           </div>
+      {/* NEW: Performance por Dias e Ativos */}
+      <div className="bg-[#161b22] border border-slate-800 rounded-3xl p-8 mb-10 shadow-xl">
+        <h3 className="text-xl font-black text-white uppercase tracking-widest italic mb-10">Performance por Dias e Ativos</h3>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8">
+            <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6">Performance por Dia</h4>
+            <div className="h-[500px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data?.analytics?.by_day || []} margin={{ bottom: 40 }}>
+                  <XAxis dataKey="dia_semana_pt" stroke="#475569" fontSize={10} axisLine={false} tickLine={false} interval={0} angle={-45} textAnchor="end" height={70} />
+                  <ReTooltip 
+                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
+                    itemStyle={{ color: '#fff' }}
+                    cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                  />
+                  <Bar dataKey="resultado_r">
+                    {(data?.analytics?.by_day || []).map((entry: any, index: number) => (
+                      <Cell key={`cell-${index}`} fill={entry.resultado_r >= 0 ? '#60B4FF' : '#f43f5e'} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8">
+            <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6">Performance por Sessão</h4>
+            <div className="h-[500px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data?.analytics?.by_session || []} margin={{ bottom: 40 }}>
+                  <XAxis dataKey="session" stroke="#475569" fontSize={10} axisLine={false} tickLine={false} interval={0} angle={-45} textAnchor="end" height={70} />
+                  <ReTooltip 
+                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
+                    itemStyle={{ color: '#fff' }}
+                    cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                  />
+                  <Bar dataKey="resultado_r">
+                    {(data?.analytics?.by_session || []).map((entry: any, index: number) => (
+                      <Cell key={`cell-${index}`} fill={entry.resultado_r >= 0 ? '#60B4FF' : '#f43f5e'} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8">
+            <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6">Performance por Ativo</h4>
+            <div className="h-[500px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data?.analytics?.by_asset?.slice(0, 10) || []} margin={{ bottom: 40 }}>
+                  <XAxis dataKey="ativo" stroke="#475569" fontSize={10} axisLine={false} tickLine={false} interval={0} angle={-45} textAnchor="end" height={70} />
+                  <ReTooltip 
+                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
+                    itemStyle={{ color: '#fff' }}
+                    cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                  />
+                  <Bar dataKey="resultado_r">
+                    {(data?.analytics?.by_asset?.slice(0, 10) || []).map((entry: any, index: number) => (
+                      <Cell key={`cell-${index}`} fill={entry.resultado_r >= 0 ? '#60B4FF' : '#f43f5e'} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
         </div>
-
-        <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 shadow-xl">
-           <h3 className="text-xl font-bold text-white mb-6 uppercase tracking-wider flex items-center gap-2 italic">
-              <TrendingUp className="w-5 h-5 text-emerald-400" /> Ativos Mais Lucrativos
-           </h3>
-           <div className="h-[300px]">
-             {data.analytics.by_asset.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.analytics.by_asset.slice(0, 7)} layout="vertical" margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" horizontal={false} />
-                    <XAxis type="number" stroke="#718096" fontSize={10} tickLine={false} axisLine={false} />
-                    <YAxis dataKey="ativo" type="category" stroke="#718096" fontSize={10} tickLine={false} axisLine={false} />
-                    <ReTooltip 
-                      cursor={{fill: '#ffffff05'}}
-                      contentStyle={{ backgroundColor: '#1a1e23', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
-                      itemStyle={{ color: '#fff', fontSize: '12px' }}
-                    />
-                    <Bar dataKey="resultado_r" fill="#39ff14" radius={[0, 4, 4, 0]} name={`Resultado (${useR ? 'R' : 'USD'})`} />
-                  </BarChart>
-                </ResponsiveContainer>
-             ) : (
-                <div className="h-full flex items-center justify-center text-gray-600 text-sm italic">Sem dados de Ativos</div>
-             )}
-           </div>
-        </div>
       </div>
 
-      <div className="mb-10">
-        <hr className="border-white/5 border-t-2" />
-      </div>
-
-      {/* Galeria de Trades Em Largura Total */}
-      <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 shadow-2xl mb-10 w-full">
-         <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider flex items-center gap-2 italic">
-            <ArrowDownCircle className="w-5 h-5 text-emerald-400" /> Galeria de Operações do Período
+      {/* 7. TradeGallery (Accordion/Retractable) */}
+      <div className="bg-[#0e1117] border border-slate-800 rounded-3xl p-8 shadow-2xl mb-10">
+         <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider italic flex items-center gap-2">
+            <ArrowDownCircle className="w-5 h-5 text-[#60B4FF]" /> Galeria de Operações
          </h3>
-          <TradeGallery trades={data.trades || []} useR={useR} />
+        <TradeGallery trades={filteredTrades || []} useR={useR} />
       </div>
 
+      <div className="flex justify-center mt-10">
+        <button onClick={handleExportPdf} className="px-8 py-4 bg-white/5 hover:bg-white/10 text-white font-bold uppercase tracking-widest rounded-2xl border border-white/10 transition-all">📄 Gerar Relatório PDF Profissional</button>
+      </div>
+
+      <style>{`
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 10px; }
+      `}</style>
     </div>
   );
 };

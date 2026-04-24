@@ -20,7 +20,7 @@ import {
   Scale
 } from 'lucide-react';
 
-import NeonStatCard from '../components/Dashboard/NeonStatCard';
+import StatCard from '../components/Dashboard/StatCard';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
 
@@ -68,21 +68,21 @@ const HodlerDashboard = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-        <NeonStatCard 
+        <StatCard 
           label="Patrimônio Atual (USD)" 
           value={`$${(data?.patrimonio_atual_usd || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`} 
           icon={Coins} 
           type="positive"
           subValue={`Total Investido: $${(data?.total_invested || 0).toLocaleString()}`}
         />
-        <NeonStatCard 
+        <StatCard 
           label="Ativos Monitorados" 
           value={data?.asset_count || 0} 
           icon={PieIcon} 
           type="neutral"
           subValue="Diversificação da carteira"
         />
-        <NeonStatCard 
+        <StatCard 
           label="Status Geral" 
           value="ON-CHAIN" 
           icon={ArrowUpRight} 

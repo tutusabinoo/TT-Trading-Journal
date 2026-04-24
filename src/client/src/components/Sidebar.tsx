@@ -138,7 +138,7 @@ const Sidebar = () => {
                     <div className="flex justify-between items-center text-[10px]">
                       <span className="text-gray-500">Valor de 1R:</span>
                       <span className="text-emerald-400 font-bold">
-                        ${Number(activeAccount.valor_risco_usd).toFixed(2)}
+                        ${((Number(activeAccount.tamanho_banca_usd || 0) * Number(activeAccount.risco_pct || 0)) / 100).toFixed(2)}
                       </span>
                     </div>
                     <div className="flex justify-between items-center text-[10px]">

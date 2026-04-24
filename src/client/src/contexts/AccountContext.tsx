@@ -5,7 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 interface Account {
   id: string;
   nome: string;
-  valor_risco_usd: number;
+  tamanho_banca_usd: number;
   risco_pct: number;
 }
 

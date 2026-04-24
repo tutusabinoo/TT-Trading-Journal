@@ -96,3 +96,9 @@ async def import_trades(file: UploadFile = File(...), user = Depends(get_current
         return {"status": "success", "message": f"{imported_count} trades importados com sucesso"}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+@router.post("/{trade_id}/concluir-acao")
+async def finish_action(trade_id: str, user = Depends(get_current_user)):
+    user_id = user.get("uid")
+    update_trade(user_id, trade_id, acao_concluida=1)
+    return {"status": "success", "message": "Ação concluída com sucesso"}

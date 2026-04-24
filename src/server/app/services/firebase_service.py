@@ -81,24 +81,36 @@ def send_password_reset_email(email: str):
     auth.send_password_reset_email(email)
 
 def save_sub_account(user_id, account_dict):
-    # Salva na subcoleção hierárquica para SaaS Mode
-    _, doc_ref = db.collection("users").document(user_id).collection("sub_accounts").add(account_dict)
+    # Salva na coleção principal com user_id (Padrão Streamlit legidado)
+    account_dict["user_id"] = user_id
+    _, doc_ref = db.collection("sub_accounts").add(account_dict)
     return doc_ref.id
 
 def get_sub_accounts(user_id):
-    accounts_ref = db.collection("users").document(user_id).collection("sub_accounts").stream()
+    # Busca na coleção principal filtrando por user_id
+    accounts_ref = db.collection("sub_accounts").where(filter=FieldFilter("user_id", "==", user_id)).stream()
     accounts_list = []
     for doc in accounts_ref:
         a_dict = doc.to_dict()
         a_dict["id"] = doc.id
+        # Compatibilidade: se não tem tamanho_banca_usd mas tem valor_risco_usd,
+        # podemos tentar inferir ou apenas garantir que o campo existe.
+        if "tamanho_banca_usd" not in a_dict and "valor_risco_usd" in a_dict:
+            # Se o risco_pct for 1%, a banca é 100 * valor_risco
+            risco = a_dict.get("risco_pct", 1.0)
+            if risco > 0:
+                a_dict["tamanho_banca_usd"] = (a_dict["valor_risco_usd"] * 100) / risco
+            else:
+                a_dict["tamanho_banca_usd"] = a_dict["valor_risco_usd"]
+        
         accounts_list.append(a_dict)
     return accounts_list
 
 def update_sub_account(user_id, account_id, account_dict):
-    db.collection("users").document(user_id).collection("sub_accounts").document(account_id).update(account_dict)
+    db.collection("sub_accounts").document(account_id).update(account_dict)
 
 def delete_sub_account(user_id, account_id):
-    db.collection("users").document(user_id).collection("sub_accounts").document(account_id).delete()
+    db.collection("sub_accounts").document(account_id).delete()
 
 def save_trade(user_id, dados_dict):
     db.collection("users").document(user_id).collection("trades").add(dados_dict)

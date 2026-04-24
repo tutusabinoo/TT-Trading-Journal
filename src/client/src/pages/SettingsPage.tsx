@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { 
   Settings, 
@@ -27,7 +27,11 @@ const SettingsPage = () => {
   });
   
   const [accounts, setAccounts] = useState<any[]>([]);
-  const [newAccount, setNewAccount] = useState({ nome: '', valor_risco_usd: 100, risco_pct: 1 });
+  const [newAccount, setNewAccount] = useState({
+    nome: '',
+    tamanho_banca_usd: 10000,
+    risco_pct: 1
+  });
   const [newRule, setNewRule] = useState({ motivo: '', acao: '' });
 
   useEffect(() => {
@@ -39,13 +43,16 @@ const SettingsPage = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const headers = { Authorization: `Bearer ${token}` };
       const [configRes, accountsRes] = await Promise.all([
-        axios.get('http://localhost:8000/api/v1/config/me', { headers }),
-        axios.get('http://localhost:8000/api/v1/config/accounts', { headers })
+        api.get('/config/me'),
+        api.get('/config/accounts')
       ]);
-      setConfig(configRes.data);
-      setAccounts(accountsRes.data);
+      setConfig({
+        nome: configRes.data.nome || '',
+        share_with_mentors: configRes.data.share_with_mentors || false,
+        rules: configRes.data.rules || {}
+      });
+      setAccounts(accountsRes.data || []);
     } catch (error) {
       console.error("Erro ao carregar configurações:", error);
     } finally {
@@ -56,9 +63,7 @@ const SettingsPage = () => {
   const handleSaveConfig = async () => {
     try {
       setSaving(true);
-      await axios.post('http://localhost:8000/api/v1/config/me', config, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await api.post('/config/me', config);
       setMessage('Configurações salvas com sucesso!');
       setTimeout(() => setMessage(''), 3000);
     } catch (error) {
@@ -71,11 +76,9 @@ const SettingsPage = () => {
   const handleAddAccount = async () => {
     if (!newAccount.nome) return;
     try {
-      await axios.post('http://localhost:8000/api/v1/config/accounts', newAccount, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await api.post('/config/accounts', newAccount);
       loadData();
-      setNewAccount({ nome: '', valor_risco_usd: 100, risco_pct: 1 });
+      setNewAccount({ nome: '', tamanho_banca_usd: 10000, risco_pct: 1 });
     } catch (error) {
       console.error("Erro ao adicionar conta:", error);
     }
@@ -83,9 +86,7 @@ const SettingsPage = () => {
 
   const handleDeleteAccount = async (id: string) => {
     try {
-      await axios.delete(`http://localhost:8000/api/v1/config/accounts/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await api.delete(`/config/accounts/${id}`);
       loadData();
     } catch (error) {
       console.error("Erro ao deletar conta:", error);
@@ -183,7 +184,7 @@ const SettingsPage = () => {
                   <div>
                     <div className="text-sm font-black text-white uppercase italic tracking-wider">{acc.nome}</div>
                     <div className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mt-1">
-                      1R = ${acc.valor_risco_usd} • Risco: {acc.risco_pct}%
+                      Banca: ${acc.tamanho_banca_usd} • Risco: {acc.risco_pct}%
                     </div>
                   </div>
                 </div>
@@ -209,32 +210,41 @@ const SettingsPage = () => {
                 />
              </div>
              <div className="md:col-span-1 space-y-2">
-                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1">Valor 1R ($)</label>
+                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1">Banca Inicial ($)</label>
                 <input 
                   type="number" 
-                  value={newAccount.valor_risco_usd}
-                  onChange={(e) => setNewAccount(prev => ({...prev, valor_risco_usd: Number(e.target.value)}))}
-                  className="w-full bg-white/5 border border-white/5 rounded-xl p-3 text-xs text-white outline-none focus:border-emerald-500/20"
+                  placeholder="Ex: 5000"
+                  value={newAccount.tamanho_banca_usd}
+                  onChange={(e) => setNewAccount(prev => ({...prev, tamanho_banca_usd: Number(e.target.value)}))}
+                  className="w-full bg-white/5 border border-white/5 rounded-xl p-3 text-xs text-white outline-none focus:border-[#60B4FF]/20"
                 />
              </div>
              <div className="md:col-span-1 space-y-2">
-                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1">Risco %</label>
+                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1">Risco por Trade (%)</label>
                 <input 
                   type="number" 
                   step="0.1"
+                  placeholder="Ex: 1.0"
                   value={newAccount.risco_pct}
                   onChange={(e) => setNewAccount(prev => ({...prev, risco_pct: Number(e.target.value)}))}
-                  className="w-full bg-white/5 border border-white/5 rounded-xl p-3 text-xs text-white outline-none focus:border-emerald-500/20"
+                  className="w-full bg-white/5 border border-white/5 rounded-xl p-3 text-xs text-white outline-none focus:border-[#60B4FF]/20"
                 />
              </div>
              <div className="md:col-span-1 flex items-end">
                 <button 
                   onClick={handleAddAccount}
-                  className="w-full flex items-center justify-center gap-2 py-3 bg-emerald-500 text-dark font-black uppercase text-xs tracking-widest rounded-xl hover:bg-emerald-400 transition-all"
+                  className="w-full flex items-center justify-center gap-2 py-3 bg-[#60B4FF] text-[#0e1117] font-black uppercase text-xs tracking-widest rounded-xl hover:bg-[#72c1ff] transition-all"
                 >
                   <Plus className="w-4 h-4" /> Adicionar
                 </button>
              </div>
+          </div>
+
+          <div className="mt-4 p-4 bg-[#60B4FF]/5 border border-[#60B4FF]/10 rounded-2xl flex justify-between items-center">
+            <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Valor Estimado de 1R:</span>
+            <span className="text-lg font-black italic text-[#60B4FF]">
+              ${((newAccount.tamanho_banca_usd * newAccount.risco_pct) / 100).toFixed(2)}
+            </span>
           </div>
         </div>
 
