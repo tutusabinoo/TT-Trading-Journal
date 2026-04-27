@@ -176,7 +176,7 @@ def calculate_avg_mae_winners(df: pd.DataFrame) -> float:
     winners = df[df[RESULTADO_R_COL] > 0]
     if winners.empty:
         return 0.0
-    return float(winners['mae'].abs().mean())
+    return float(winners['mae'].abs().mean() * 100.0)
 
 def calculate_avg_mfe_losers(df: pd.DataFrame) -> float:
     if df.empty or 'mfe' not in df.columns:
@@ -254,7 +254,11 @@ def calculate_pnl_by_checklist(df: pd.DataFrame) -> list:
     all_scores = pd.DataFrame({'score': range(0, 11)})
     final = pd.merge(all_scores, by_score, on='score', how='left').fillna(0)
     
-    return final[['score', 'resultado_r']].to_dict(orient="records")
+    records = final[['score', 'resultado_r']].to_dict(orient="records")
+    # Add 'pnl' alias so both field names work on frontend
+    for r in records:
+        r['pnl'] = r['resultado_r']
+    return records
 
 def get_daily_pnl(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: float = 1.0) -> pd.DataFrame:
     """Retorna PnL agregado por dia (para calendário de performance)."""

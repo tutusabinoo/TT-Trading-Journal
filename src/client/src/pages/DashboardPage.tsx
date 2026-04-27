@@ -1,25 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   TrendingUp, 
-  TrendingDown, 
   Target, 
-  Calendar, 
-  Filter, 
-  PieChart as PieIcon, 
   Activity, 
-  ArrowUpCircle, 
   ArrowDownCircle, 
-  AlertCircle,
-  FileText,
   Bot,
   Loader2,
   ChevronRight,
-  Maximize2,
-  BookOpen,
   Info,
   Smile,
-  BarChart3,
-  Flame,
   CheckCircle2,
   ChevronLeft,
 } from 'lucide-react';
@@ -27,8 +16,6 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { ptBR } from 'date-fns/locale';
 import { 
-  LineChart, 
-  Line, 
   XAxis, 
   YAxis, 
   CartesianGrid, 
@@ -52,16 +39,15 @@ import { useAccounts } from '../contexts/AccountContext';
 const PIE_COLORS = ['#60B4FF', '#8884d8', '#82ca9d', '#ffbb28', '#ff8042', '#a4de6c'];
 
 const DashboardPage: React.FC = () => {
-  const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [data, setData] = useState<any>(null);
   const [useR, setUseR] = useState(true);
   const [dateRange, setDateRange] = useState('Padrão');
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [requestingAi, setRequestingAi] = useState(false);
-  const [mentorLoading, setMentorLoading] = useState<string | null>(null);
   const [lessonPage, setLessonPage] = useState(0);
   const lessonsPerPage = 8;
 
@@ -85,9 +71,8 @@ const DashboardPage: React.FC = () => {
       let end_date = "";
 
       if (dateRange === 'Mensal') {
-        const now = new Date();
-        const start = new Date(now.getFullYear(), now.getMonth(), 1);
-        const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        const start = new Date(selectedYear, selectedMonth, 1);
+        const end = new Date(selectedYear, selectedMonth + 1, 0);
         start_date = start.toISOString().split('T')[0];
         end_date = end.toISOString().split('T')[0];
       } else if (dateRange === 'Personalizado') {
@@ -109,10 +94,8 @@ const DashboardPage: React.FC = () => {
         trades: tradesRes.data || [],
         equityCurve: analyticsRes.data?.equity_curve || []
       });
-      setError(null);
     } catch (err) {
       console.error("Error fetching dashboard data:", err);
-      setError("Falha ao carregar dados do terminal.");
     } finally {
       setLoading(false);
     }
@@ -120,7 +103,7 @@ const DashboardPage: React.FC = () => {
 
   useEffect(() => {
     fetchDashboardData();
-  }, [useR, dateRange, activeAccountId, customStart, customEnd]);
+  }, [useR, dateRange, activeAccountId, customStart, customEnd, selectedMonth, selectedYear]);
 
   const handleConcluirAcao = async (tradeId: string) => {
     try {
@@ -138,11 +121,16 @@ const DashboardPage: React.FC = () => {
     try {
       setLoading(true);
       const response = await api.get('/dashboard/report/pdf', { 
-        params: { sub_account_id: activeAccountId, use_r: useR },
+        params: { 
+          sub_account_id: activeAccountId, 
+          use_r: useR,
+          start_date: customStart || undefined,
+          end_date: customEnd || undefined
+        },
         responseType: 'blob' 
       });
       
-      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
       link.setAttribute('download', `Relatorio_TT_${new Date().toISOString().split('T')[0]}.pdf`);
@@ -150,28 +138,16 @@ const DashboardPage: React.FC = () => {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Erro ao exportar PDF:", err);
-      alert("Erro ao gerar PDF. Verifique sua conexão.");
+      const msg = err.response?.data?.detail || "Erro ao gerar PDF. Verifique sua conexão.";
+      alert(msg);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleAiInsights = async () => {
-    setRequestingAi(true);
-    try {
-      const res = await api.post(`/dashboard/report/ai-insights`, {
-        sub_account_id: activeAccountId,
-        use_r: useR
-      });
-      alert("IA Insights: " + (res.data.insight || "Análise concluída. Verifique seu Diário."));
-    } catch (err) {
-      console.error("Erro ao buscar insights IA:", err);
-    } finally {
-      setRequestingAi(false);
-    }
-  };
+  /* handleAiInsights removed as unused */
 
   const fmt = (val: any, decimals = 2) => {
     if (val === null || val === undefined || isNaN(val)) return "0.00";
@@ -189,7 +165,6 @@ const DashboardPage: React.FC = () => {
 
   return (
     <div className="p-8 max-w-[1600px] mx-auto animate-in fade-in duration-700">
-      {/* Header Section */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
         <div>
           <div className="flex items-center gap-3 mb-1">
@@ -211,6 +186,29 @@ const DashboardPage: React.FC = () => {
               </button>
             ))}
           </div>
+
+          {dateRange === 'Mensal' && (
+            <div className="flex items-center gap-2 px-3 py-1 bg-[#0e1117] rounded-xl border border-white/5 animate-in fade-in duration-300">
+              <select 
+                value={selectedMonth} 
+                onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
+                className="bg-transparent border-none text-[10px] font-black text-[#60B4FF] focus:ring-0 uppercase cursor-pointer"
+              >
+                {['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'].map((m, i) => (
+                  <option key={m} value={i} className="bg-[#0e1117]">{m}</option>
+                ))}
+              </select>
+              <select 
+                value={selectedYear} 
+                onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                className="bg-transparent border-none text-[10px] font-black text-[#60B4FF] focus:ring-0 uppercase cursor-pointer"
+              >
+                {[2023, 2024, 2025, 2026].map(y => (
+                  <option key={y} value={y} className="bg-[#0e1117]">{y}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {dateRange === 'Personalizado' && (
             <div className="flex items-center gap-2 px-4 py-1.5 bg-[#0e1117] rounded-xl border border-white/5 animate-in slide-in-from-right duration-300">
@@ -240,7 +238,6 @@ const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 1. Summary Cards (Métricas principais) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
         <StatCard 
           label="Total Acumulado" 
@@ -272,46 +269,59 @@ const DashboardPage: React.FC = () => {
         />
       </div>
 
-      {/* 2. Process Metrics (MFE/MAE/Sentimento/Checklist) */}
       <div className="bg-[#161b22] border border-white/5 rounded-3xl p-8 mb-10 shadow-xl">
         <h3 className="text-xl font-black text-white mb-10 uppercase tracking-widest italic flex items-center gap-2">
           <Activity className="w-6 h-6 text-[#60B4FF]" /> Métricas de Processo e Risco
         </h3>
-        
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-[#0e1117] border border-white/5 rounded-2xl p-6">
-                <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-4">MFE Vencedores</h4>
-                <div className="flex justify-between items-end">
-                  <div>
-                    <p className="text-[10px] text-gray-600 font-bold uppercase">MFE Médio</p>
-                    <p className="text-2xl font-black text-white">{fmt(data?.summary?.avg_mfe_winners, 1)}R</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[10px] text-gray-600 font-bold uppercase">RR Médio</p>
-                    <p className="text-2xl font-black text-[#60B4FF]">{fmt(data?.summary?.avg_r_winners, 1)}R</p>
-                  </div>
-                </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-[#0e1117] border border-white/5 rounded-2xl p-6">
+            <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-4 flex items-center gap-1">
+              MFE Vencedores
+              <span title="Indica o potencial máximo de lucro que seus trades vencedores alcançaram antes de serem fechados.">
+                <Info className="w-3 h-3 text-gray-400 cursor-help" />
+              </span>
+            </h4>
+            <div className="flex justify-between items-end">
+              <div>
+                <p className="text-[10px] text-gray-600 font-bold uppercase flex items-center gap-1">
+                  MFE Médio
+                </p>
+                <p className="text-2xl font-black text-white">{fmt(data?.summary?.avg_mfe_winners, 1)}R</p>
               </div>
-
-              <div className="bg-[#0e1117] border border-white/5 rounded-2xl p-6">
-                <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-4">MFE Perdedores</h4>
-                <p className="text-[10px] text-gray-600 font-bold uppercase">MFE Médio</p>
-                <p className="text-2xl font-black text-white">{fmt(data?.summary?.avg_mfe_losers, 1)}R</p>
+              <div className="text-right">
+                <p className="text-[10px] text-gray-600 font-bold uppercase flex items-center gap-1 justify-end">
+                  RR Médio
+                  <span title="O Retorno/Risco real capturado. Compare com o MFE para ver quanto lucro você está 'deixando na mesa'.">
+                    <Info className="w-3 h-3 text-gray-400 cursor-help" />
+                  </span>
+                </p>
+                <p className="text-2xl font-black text-[#60B4FF]">{fmt(data?.summary?.avg_r_winners, 1)}R</p>
               </div>
             </div>
-
-            <div className="bg-[#0e1117] border border-white/5 rounded-2xl p-6 relative group">
-              <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-4">MAE (Maximum Adverse Excursion)</h4>
-              <p className="text-[10px] text-gray-600 font-bold uppercase">MAE Médio (Vencedores)</p>
-              <p className="text-3xl font-black text-[#ff4040]">{fmt(data?.summary?.avg_mae_winners, 1)}%</p>
-            </div>
+          </div>
+          <div className="bg-[#0e1117] border border-white/5 rounded-2xl p-6">
+            <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-4 flex items-center gap-1">
+              MFE Perdedores
+              <span title="Mostra se seus trades perdedores chegaram a ficar no lucro antes de atingirem o stop. Útil para ajustar o Break-Even.">
+                <Info className="w-3 h-3 text-gray-400 cursor-help" />
+              </span>
+            </h4>
+            <p className="text-[10px] text-gray-600 font-bold uppercase">MFE Médio</p>
+            <p className="text-2xl font-black text-white">{fmt(data?.summary?.avg_mfe_losers, 1)}R</p>
+          </div>
+          <div className="bg-[#0e1117] border border-white/5 rounded-2xl p-6">
+            <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-4 flex items-center gap-1">
+              MAE (Maximum Adverse Excursion)
+              <span title="Maximum Adverse Excursion. Mostra o quanto o preço andou contra você (em % do stop) nos trades que terminaram em ganho. Ajuda a calibrar a folga do Stop Loss.">
+                <Info className="w-3 h-3 text-gray-400 cursor-help" />
+              </span>
+            </h4>
+            <p className="text-[10px] text-gray-600 font-bold uppercase">MAE Médio (Vencedores)</p>
+            <p className="text-3xl font-black text-[#ff4040]">{fmt(data?.summary?.avg_mae_winners, 1)}%</p>
           </div>
         </div>
       </div>
 
-      {/* 3. EquityChart (Evolução do Capital) */}
       <div className="bg-[#161b22] border border-white/5 rounded-3xl p-8 mb-10 shadow-2xl">
         <h3 className="text-xl font-black text-white uppercase italic tracking-widest mb-8 flex items-center gap-2">
           <TrendingUp className="text-[#60B4FF] w-6 h-6" /> Evolução do Capital
@@ -338,31 +348,33 @@ const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 4. Diagnostic Dashboard (Sentiment & Checklist) */}
+      <div className="pt-12 mb-8 border-t border-slate-800/30">
+        <h2 className="text-[#60B4FF] font-mono text-xl font-black uppercase tracking-[0.3em] italic">
+          Erros, sentimentos e ações
+        </h2>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
         <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8">
-          <div className="flex flex-col md:flex-row gap-8">
-            <div className="flex-1">
-              <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-6 flex items-center gap-2">
-                <Smile className="w-3 h-3 text-[#60B4FF]" /> Sentimento Operacional
-              </h4>
-              <div className="h-[350px]">
-                {data?.analytics?.sentiment_dist?.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RechartsPieChart>
-                      <Pie data={data?.analytics?.sentiment_dist} cx="40%" cy="50%" innerRadius={80} outerRadius={120} paddingAngle={5} dataKey="value">
-                        {data?.analytics?.sentiment_dist.map((_: any, index: number) => ( <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} /> ))}
-                      </Pie>
-                      <ReTooltip 
-                        contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
-                        itemStyle={{ color: '#fff' }}
-                      />
-                      <Legend layout="vertical" align="right" verticalAlign="middle" iconType="circle" wrapperStyle={{ fontSize: '11px', paddingLeft: '20px' }} />
-                    </RechartsPieChart>
-                  </ResponsiveContainer>
-                ) : <div className="h-full flex items-center justify-center text-gray-700 text-[10px] italic">Sem dados</div>}
-              </div>
-            </div>
+          <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-6 flex items-center gap-2">
+            <Smile className="w-3 h-3 text-[#60B4FF]" /> Sentimento Operacional
+          </h4>
+          <div className="h-[350px]">
+            {data?.analytics?.sentiment_dist?.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <RechartsPieChart>
+                  <Pie data={data?.analytics?.sentiment_dist} cx="40%" cy="50%" innerRadius={80} outerRadius={120} paddingAngle={5} dataKey="value">
+                    {data?.analytics?.sentiment_dist.map((_: any, index: number) => ( <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} /> ))}
+                  </Pie>
+                  <ReTooltip 
+                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
+                    itemStyle={{ color: '#fff' }}
+                    formatter={(value: any) => [`${Number(value).toFixed(2)}R`, 'Resultado']}
+                  />
+                  <Legend layout="horizontal" align="center" verticalAlign="bottom" iconType="circle" wrapperStyle={{ fontSize: '11px', paddingTop: '20px' }} />
+                </RechartsPieChart>
+              </ResponsiveContainer>
+            ) : <div className="h-full flex items-center justify-center text-gray-700 text-[10px] italic">Sem dados</div>}
           </div>
         </div>
 
@@ -377,8 +389,9 @@ const DashboardPage: React.FC = () => {
                   <CartesianGrid strokeDasharray="3 3" stroke="#ffffff05" vertical={false} />
                   <XAxis dataKey="score" stroke="#4a5568" fontSize={10} tickLine={false} axisLine={false} label={{ value: 'Score', position: 'bottom', offset: 0, fontSize: 10, fill: '#4a5568' }} />
                   <ReTooltip 
-                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
-                    cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }} 
+                    cursor={{ fill: 'rgba(255,255,255,0.05)' }} 
+                    formatter={(value: any) => [`${Number(value).toFixed(2)}R`, 'PnL']}
                   />
                   <Bar dataKey="resultado_r" fill="#60B4FF" radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -388,72 +401,81 @@ const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
-        <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8 lg:col-span-1">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
+        <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8">
           <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6">Erros Comuns</h4>
-          <div className="h-[350px]">
+          <div className="h-[500px]">
             {data?.analytics?.errors_freq?.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <RechartsPieChart>
-                  <Pie data={data?.analytics?.errors_freq} dataKey="value" nameKey="name" innerRadius={70} outerRadius={100} paddingAngle={5}>
+                <RechartsPieChart margin={{ top: 20, bottom: 60 }}>
+                  <Pie data={data?.analytics?.errors_freq} dataKey="value" nameKey="name" innerRadius={80} outerRadius={120} paddingAngle={5} cx="50%" cy="50%">
                     {data?.analytics?.errors_freq.map((_: any, index: number) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
                   </Pie>
                   <ReTooltip 
                     contentStyle={{ backgroundColor: '#0e1117', border: '1px solid #1e293b', borderRadius: '8px', fontSize: '10px' }}
+                    formatter={(value: any) => [`${value}x`, 'Frequência']}
                   />
-                  <Legend layout="vertical" align="right" verticalAlign="middle" iconType="circle" wrapperStyle={{ fontSize: '9px', paddingLeft: '10px' }} />
+                  <Legend layout="horizontal" align="center" verticalAlign="bottom" iconType="circle" wrapperStyle={{ fontSize: '10px', paddingTop: '30px' }} />
                 </RechartsPieChart>
               </ResponsiveContainer>
             ) : <div className="h-full flex items-center justify-center text-slate-700 text-[10px] italic">Nenhum erro</div>}
           </div>
         </div>
 
-        <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8 lg:col-span-1">
+        <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8">
           <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6">Motivos de Stop</h4>
-          <div className="h-[350px]">
+          <div className="h-[500px]">
             {data?.analytics?.stops_freq?.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <RechartsPieChart>
-                  <Pie data={data?.analytics?.stops_freq} dataKey="value" nameKey="name" innerRadius={70} outerRadius={100} paddingAngle={5}>
+                <RechartsPieChart margin={{ top: 20, bottom: 60 }}>
+                  <Pie data={data?.analytics?.stops_freq} dataKey="value" nameKey="name" innerRadius={80} outerRadius={120} paddingAngle={5} cx="50%" cy="50%">
                     {data?.analytics?.stops_freq.map((_: any, index: number) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
                   </Pie>
                   <ReTooltip 
                     contentStyle={{ backgroundColor: '#0e1117', border: '1px solid #1e293b', borderRadius: '8px', fontSize: '10px' }}
+                    formatter={(value: any) => [`${value}x`, 'Frequência']}
                   />
-                  <Legend layout="vertical" align="right" verticalAlign="middle" iconType="circle" wrapperStyle={{ fontSize: '9px', paddingLeft: '10px' }} />
+                  <Legend layout="horizontal" align="center" verticalAlign="bottom" iconType="circle" wrapperStyle={{ fontSize: '10px', paddingTop: '30px' }} />
                 </RechartsPieChart>
               </ResponsiveContainer>
             ) : <div className="h-full flex items-center justify-center text-slate-700 text-[10px] italic">Sem dados</div>}
           </div>
         </div>
-
-        <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8 lg:col-span-1">
-          <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6 flex justify-between">
-            Ações Pendentes <span className="text-rose-500">{data?.trades?.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).length}</span>
-          </h4>
-          <div className="space-y-3 h-[350px] overflow-y-auto pr-2 custom-scrollbar">
-              {data?.trades?.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).length > 0 ? (
-                data.trades.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).map((trade: any) => (
-                  <div key={`action-${trade.id}`} className="flex items-start gap-3 p-3 bg-slate-900/40 rounded-xl border border-slate-800/50">
-                    <button onClick={() => handleConcluirAcao(trade.id)} className="mt-1 w-4 h-4 rounded border border-slate-700 hover:bg-[#60B4FF] transition-all" />
-                    <div>
-                      <p className="text-[10px] text-slate-200 leading-relaxed">{trade.acao}</p>
-                      <span className="text-[8px] text-slate-500 font-black uppercase mt-1 block">{trade.ativo} • {new Date(trade.data).toLocaleDateString()}</span>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="h-full flex flex-col items-center justify-center text-slate-700 gap-3 opacity-30">
-                  <CheckCircle2 size={24} />
-                  <p className="text-[9px] uppercase font-bold tracking-widest">Tudo em dia</p>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
       </div>
 
-      {/* 5. LessonsJournal (Com paginação interna a cada 8 itens) */}
+      <div className="bg-[#0e1117] border border-slate-800/50 rounded-3xl p-8 mb-12">
+        <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6 flex justify-between">
+          Ações Pendentes <span className="text-rose-500">{data?.trades?.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).length}</span>
+        </h4>
+        <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {data?.trades?.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).length > 0 ? (
+              data.trades.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).map((trade: any) => (
+                <div key={`action-${trade.id}`} className="flex items-start gap-3 p-4 bg-slate-900/40 rounded-xl border border-slate-800/50">
+                  <button onClick={() => handleConcluirAcao(trade.id)} className="mt-1 w-5 h-5 rounded border border-slate-700 hover:bg-[#60B4FF] transition-all flex-shrink-0" />
+                  <div>
+                    <p className="text-[11px] text-slate-200 leading-relaxed font-medium">{trade.acao}</p>
+                    <span className="text-[9px] text-slate-500 font-black uppercase mt-1 block tracking-wider">{trade.ativo} • {new Date(trade.data).toLocaleDateString()}</span>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="col-span-full py-12 flex flex-col items-center justify-center text-slate-700 gap-3 opacity-30">
+                <CheckCircle2 size={32} />
+                <p className="text-[10px] uppercase font-bold tracking-[0.3em]">Tudo em dia</p>
+              </div>
+            )}
+          </div>
+      </div>
+
+
+      <div className="mb-10">
+        <ProfessionalCalendar 
+          dailyPnl={data?.analytics?.daily_pnl || {}}
+          onDateClick={setSelectedDate}
+          selectedDate={selectedDate}
+        />
+      </div>
+
       <div className="bg-[#161b22] border border-slate-800 rounded-3xl p-8 mb-10 shadow-xl">
         <div className="flex items-center justify-between mb-8">
           <h3 className="text-xl font-black text-white uppercase tracking-widest italic">Diário de Lições</h3>
@@ -493,16 +515,6 @@ const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 6. PerformanceCalendar (Mapa de performance profissional) */}
-      <div className="mb-10">
-        <ProfessionalCalendar 
-          dailyPnl={data?.analytics?.daily_pnl || {}}
-          onDateClick={setSelectedDate}
-          selectedDate={selectedDate}
-        />
-      </div>
-
-      {/* NEW: Performance por Dias e Ativos */}
       <div className="bg-[#161b22] border border-slate-800 rounded-3xl p-8 mb-10 shadow-xl">
         <h3 className="text-xl font-black text-white uppercase tracking-widest italic mb-10">Performance por Dias e Ativos</h3>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -516,6 +528,7 @@ const DashboardPage: React.FC = () => {
                     contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
                     itemStyle={{ color: '#fff' }}
                     cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                    formatter={(value) => [`${Number(value).toFixed(2)}R`, 'Resultado']}
                   />
                   <Bar dataKey="resultado_r">
                     {(data?.analytics?.by_day || []).map((entry: any, index: number) => (
@@ -537,6 +550,7 @@ const DashboardPage: React.FC = () => {
                     contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
                     itemStyle={{ color: '#fff' }}
                     cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                    formatter={(value) => [`${Number(value).toFixed(2)}R`, 'Resultado']}
                   />
                   <Bar dataKey="resultado_r">
                     {(data?.analytics?.by_session || []).map((entry: any, index: number) => (
@@ -558,6 +572,7 @@ const DashboardPage: React.FC = () => {
                     contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
                     itemStyle={{ color: '#fff' }}
                     cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                    formatter={(value: any) => [`${Number(value).toFixed(2)}R`, 'Resultado']}
                   />
                   <Bar dataKey="resultado_r">
                     {(data?.analytics?.by_asset?.slice(0, 10) || []).map((entry: any, index: number) => (
@@ -571,7 +586,6 @@ const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 7. TradeGallery (Accordion/Retractable) */}
       <div className="bg-[#0e1117] border border-slate-800 rounded-3xl p-8 shadow-2xl mb-10">
          <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider italic flex items-center gap-2">
             <ArrowDownCircle className="w-5 h-5 text-[#60B4FF]" /> Galeria de Operações
