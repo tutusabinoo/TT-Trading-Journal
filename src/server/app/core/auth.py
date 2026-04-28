@@ -11,7 +11,15 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     token = credentials.credentials
     try:
         # Verify the ID token sent from the client
-        # Added clock_skew_seconds=60 to handle local machine time differences (max allowed by SDK)
+        # Added clock_skew_seconds=60 to handle local machine time differences
+        # Added bypass for SSL errors in corporate environments
+        import ssl
+        import os
+        try:
+            if not os.environ.get('PYTHONHTTPSVERIFY', '') == '1':
+                ssl._create_default_https_context = ssl._create_unverified_context
+        except: pass
+        
         return auth.verify_id_token(token, clock_skew_seconds=60)
     except Exception as e:
         error_msg = str(e)

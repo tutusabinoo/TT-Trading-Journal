@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  TrendingUp, 
-  Target, 
-  Activity, 
-  ArrowDownCircle, 
+import {
+  TrendingUp,
+  Target,
+  Activity,
+  ArrowDownCircle,
   Bot,
   Loader2,
   ChevronRight,
@@ -15,19 +15,19 @@ import {
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { ptBR } from 'date-fns/locale';
-import { 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip as ReTooltip, 
-  ResponsiveContainer, 
-  AreaChart, 
-  Area, 
-  BarChart, 
-  Bar, 
-  Cell, 
-  PieChart as RechartsPieChart, 
-  Pie, 
+import {
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip as ReTooltip,
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  Cell,
+  PieChart as RechartsPieChart,
+  Pie,
   Legend
 } from 'recharts';
 import api from '../services/api';
@@ -64,7 +64,7 @@ const DashboardPage: React.FC = () => {
       setLoading(false);
       return;
     }
-    
+
     setLoading(true);
     try {
       let start_date = "";
@@ -81,7 +81,7 @@ const DashboardPage: React.FC = () => {
       }
 
       const params = `use_r=${useR}&sub_account_id=${activeAccountId}&start_date=${start_date}&end_date=${end_date}`;
-      
+
       const [summaryRes, analyticsRes, tradesRes] = await Promise.all([
         api.get(`/dashboard/summary?${params}`),
         api.get(`/dashboard/analytics?${params}`),
@@ -120,16 +120,16 @@ const DashboardPage: React.FC = () => {
   const handleExportPdf = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/dashboard/report/pdf', { 
-        params: { 
-          sub_account_id: activeAccountId, 
+      const response = await api.get('/dashboard/report/pdf', {
+        params: {
+          sub_account_id: activeAccountId,
           use_r: useR,
           start_date: customStart || undefined,
           end_date: customEnd || undefined
         },
-        responseType: 'blob' 
+        responseType: 'blob'
       });
-      
+
       const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
@@ -168,8 +168,8 @@ const DashboardPage: React.FC = () => {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
         <div>
           <div className="flex items-center gap-3 mb-1">
-             <div className="h-8 w-1.5 bg-[#60B4FF] rounded-full" />
-             <h1 className="text-4xl font-black text-white uppercase tracking-tighter italic">Trading Terminal</h1>
+            <div className="h-8 w-1.5 bg-[#60B4FF] rounded-full" />
+            <h1 className="text-4xl font-black text-white uppercase tracking-tighter italic">Trading Terminal</h1>
           </div>
           <p className="text-gray-500 font-bold uppercase tracking-widest text-[10px] ml-5">Institutional Grade Performance Analysis</p>
         </div>
@@ -189,8 +189,8 @@ const DashboardPage: React.FC = () => {
 
           {dateRange === 'Mensal' && (
             <div className="flex items-center gap-2 px-3 py-1 bg-[#0e1117] rounded-xl border border-white/5 animate-in fade-in duration-300">
-              <select 
-                value={selectedMonth} 
+              <select
+                value={selectedMonth}
                 onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
                 className="bg-transparent border-none text-[10px] font-black text-[#60B4FF] focus:ring-0 uppercase cursor-pointer"
               >
@@ -198,8 +198,8 @@ const DashboardPage: React.FC = () => {
                   <option key={m} value={i} className="bg-[#0e1117]">{m}</option>
                 ))}
               </select>
-              <select 
-                value={selectedYear} 
+              <select
+                value={selectedYear}
                 onChange={(e) => setSelectedYear(parseInt(e.target.value))}
                 className="bg-transparent border-none text-[10px] font-black text-[#60B4FF] focus:ring-0 uppercase cursor-pointer"
               >
@@ -228,8 +228,8 @@ const DashboardPage: React.FC = () => {
               />
             </div>
           )}
-          
-          <button 
+
+          <button
             onClick={() => setUseR(!useR)}
             className="flex items-center gap-2 px-4 py-2 bg-[#0e1117] rounded-xl border border-white/5 text-[10px] font-black uppercase tracking-widest text-[#60B4FF] hover:bg-white/5 transition-all"
           >
@@ -239,29 +239,29 @@ const DashboardPage: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-        <StatCard 
-          label="Total Acumulado" 
+        <StatCard
+          label="Total Acumulado"
           value={`${useR ? '' : '$'}${fmt(data?.summary?.total_r, 1)}${useR ? 'R' : ''}`}
           icon={TrendingUp}
           type="positive"
           subValue="Resultado Líquido"
         />
-        <StatCard 
-          label="Win Rate" 
+        <StatCard
+          label="Win Rate"
           value={`${fmt(data?.summary?.win_rate, 1)}%`}
           icon={Activity}
           type="neutral"
           subValue={`${data?.summary?.total_trades || 0} Operações Totais`}
         />
-        <StatCard 
-          label="Expectativa" 
+        <StatCard
+          label="Expectativa"
           value={`${fmt(data?.summary?.expectancy, 2)}R`}
           icon={Target}
           type="neutral"
           subValue="Por Operação"
         />
-        <StatCard 
-          label="Fator de Lucro (PF)" 
+        <StatCard
+          label="Fator de Lucro (PF)"
           value={fmt(data?.summary?.profit_factor, 2)}
           icon={TrendingUp}
           type="positive"
@@ -277,7 +277,7 @@ const DashboardPage: React.FC = () => {
           <div className="bg-[#0e1117] border border-white/5 rounded-2xl p-6">
             <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-4 flex items-center gap-1">
               MFE Vencedores
-              <span title="Indica o potencial máximo de lucro que seus trades vencedores alcançaram antes de serem fechados.">
+              <span title="Indica o potencial máximo de lucro (em R) que seus trades vencedores alcançaram antes de serem fechados.">
                 <Info className="w-3 h-3 text-gray-400 cursor-help" />
               </span>
             </h4>
@@ -312,7 +312,7 @@ const DashboardPage: React.FC = () => {
           <div className="bg-[#0e1117] border border-white/5 rounded-2xl p-6">
             <h4 className="text-gray-500 font-bold uppercase text-[10px] tracking-widest mb-4 flex items-center gap-1">
               MAE (Maximum Adverse Excursion)
-              <span title="Maximum Adverse Excursion. Mostra o quanto o preço andou contra você (em % do stop) nos trades que terminaram em ganho. Ajuda a calibrar a folga do Stop Loss.">
+              <span title="Maximum Adverse Excursion. Mostra o quanto o preço andou contra você (em % do stop) nos trades que terminaram em ganho. Ex: 73% significa que o preço andou 73% do caminho até o seu stop antes de subir.">
                 <Info className="w-3 h-3 text-gray-400 cursor-help" />
               </span>
             </h4>
@@ -331,14 +331,14 @@ const DashboardPage: React.FC = () => {
             <AreaChart data={data?.equityCurve || []}>
               <defs>
                 <linearGradient id="colorEquity" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#60B4FF" stopOpacity={0.3}/>
-                  <stop offset="95%" stopColor="#60B4FF" stopOpacity={0}/>
+                  <stop offset="5%" stopColor="#60B4FF" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#60B4FF" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="#ffffff05" vertical={false} />
               <XAxis dataKey="data" stroke="#4a5568" fontSize={10} tickLine={false} axisLine={false} />
               <YAxis stroke="#4a5568" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => `${val}R`} />
-              <ReTooltip 
+              <ReTooltip
                 contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
                 itemStyle={{ color: '#60B4FF', fontSize: '12px', fontWeight: 'bold' }}
               />
@@ -364,9 +364,9 @@ const DashboardPage: React.FC = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <RechartsPieChart>
                   <Pie data={data?.analytics?.sentiment_dist} cx="40%" cy="50%" innerRadius={80} outerRadius={120} paddingAngle={5} dataKey="value">
-                    {data?.analytics?.sentiment_dist.map((_: any, index: number) => ( <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} /> ))}
+                    {data?.analytics?.sentiment_dist.map((_: any, index: number) => (<Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />))}
                   </Pie>
-                  <ReTooltip 
+                  <ReTooltip
                     contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
                     itemStyle={{ color: '#fff' }}
                     formatter={(value: any) => [`${Number(value).toFixed(2)}R`, 'Resultado']}
@@ -388,9 +388,9 @@ const DashboardPage: React.FC = () => {
                 <BarChart data={data?.analytics?.checklist_pnl} margin={{ bottom: 30 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#ffffff05" vertical={false} />
                   <XAxis dataKey="score" stroke="#4a5568" fontSize={10} tickLine={false} axisLine={false} label={{ value: 'Score', position: 'bottom', offset: 0, fontSize: 10, fill: '#4a5568' }} />
-                  <ReTooltip 
-                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }} 
-                    cursor={{ fill: 'rgba(255,255,255,0.05)' }} 
+                  <ReTooltip
+                    contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
+                    cursor={{ fill: 'rgba(255,255,255,0.05)' }}
                     formatter={(value: any) => [`${Number(value).toFixed(2)}R`, 'PnL']}
                   />
                   <Bar dataKey="resultado_r" fill="#60B4FF" radius={[4, 4, 0, 0]} />
@@ -411,7 +411,7 @@ const DashboardPage: React.FC = () => {
                   <Pie data={data?.analytics?.errors_freq} dataKey="value" nameKey="name" innerRadius={80} outerRadius={120} paddingAngle={5} cx="50%" cy="50%">
                     {data?.analytics?.errors_freq.map((_: any, index: number) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
                   </Pie>
-                  <ReTooltip 
+                  <ReTooltip
                     contentStyle={{ backgroundColor: '#0e1117', border: '1px solid #1e293b', borderRadius: '8px', fontSize: '10px' }}
                     formatter={(value: any) => [`${value}x`, 'Frequência']}
                   />
@@ -431,7 +431,7 @@ const DashboardPage: React.FC = () => {
                   <Pie data={data?.analytics?.stops_freq} dataKey="value" nameKey="name" innerRadius={80} outerRadius={120} paddingAngle={5} cx="50%" cy="50%">
                     {data?.analytics?.stops_freq.map((_: any, index: number) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
                   </Pie>
-                  <ReTooltip 
+                  <ReTooltip
                     contentStyle={{ backgroundColor: '#0e1117', border: '1px solid #1e293b', borderRadius: '8px', fontSize: '10px' }}
                     formatter={(value: any) => [`${value}x`, 'Frequência']}
                   />
@@ -445,31 +445,31 @@ const DashboardPage: React.FC = () => {
 
       <div className="bg-[#0e1117] border border-slate-800/50 rounded-3xl p-8 mb-12">
         <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6 flex justify-between">
-          Ações Pendentes <span className="text-rose-500">{data?.trades?.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).length}</span>
+          Ações Pendentes <span className="text-slate-500">{data?.trades?.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).length}</span>
         </h4>
         <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {data?.trades?.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).length > 0 ? (
-              data.trades.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).map((trade: any) => (
-                <div key={`action-${trade.id}`} className="flex items-start gap-3 p-4 bg-slate-900/40 rounded-xl border border-slate-800/50">
-                  <button onClick={() => handleConcluirAcao(trade.id)} className="mt-1 w-5 h-5 rounded border border-slate-700 hover:bg-[#60B4FF] transition-all flex-shrink-0" />
-                  <div>
-                    <p className="text-[11px] text-slate-200 leading-relaxed font-medium">{trade.acao}</p>
-                    <span className="text-[9px] text-slate-500 font-black uppercase mt-1 block tracking-wider">{trade.ativo} • {new Date(trade.data).toLocaleDateString()}</span>
-                  </div>
+          {data?.trades?.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).length > 0 ? (
+            data.trades.filter((t: any) => t.acao && (!t.acao_concluida || Number(t.acao_concluida) === 0)).map((trade: any) => (
+              <div key={`action-${trade.id}`} className="flex items-start gap-3 p-4 bg-slate-900/40 rounded-xl border border-slate-800/50">
+                <button onClick={() => handleConcluirAcao(trade.id)} className="mt-1 w-5 h-5 rounded border border-slate-700 hover:bg-[#60B4FF] transition-all flex-shrink-0" />
+                <div>
+                  <p className="text-[11px] text-slate-200 leading-relaxed font-medium">{trade.acao}</p>
+                  <span className="text-[9px] text-slate-500 font-black uppercase mt-1 block tracking-wider">{trade.ativo} • {new Date(trade.data).toLocaleDateString()}</span>
                 </div>
-              ))
-            ) : (
-              <div className="col-span-full py-12 flex flex-col items-center justify-center text-slate-700 gap-3 opacity-30">
-                <CheckCircle2 size={32} />
-                <p className="text-[10px] uppercase font-bold tracking-[0.3em]">Tudo em dia</p>
               </div>
-            )}
-          </div>
+            ))
+          ) : (
+            <div className="col-span-full py-12 flex flex-col items-center justify-center text-slate-700 gap-3 opacity-30">
+              <CheckCircle2 size={32} />
+              <p className="text-[10px] uppercase font-bold tracking-[0.3em]">Tudo em dia</p>
+            </div>
+          )}
+        </div>
       </div>
 
 
       <div className="mb-10">
-        <ProfessionalCalendar 
+        <ProfessionalCalendar
           dailyPnl={data?.analytics?.daily_pnl || {}}
           onDateClick={setSelectedDate}
           selectedDate={selectedDate}
@@ -480,15 +480,15 @@ const DashboardPage: React.FC = () => {
         <div className="flex items-center justify-between mb-8">
           <h3 className="text-xl font-black text-white uppercase tracking-widest italic">Diário de Lições</h3>
           <div className="flex items-center gap-3">
-             <button onClick={() => setLessonPage(Math.max(0, lessonPage - 1))} disabled={lessonPage === 0} className="p-1 bg-[#0e1117] rounded border border-slate-800 text-slate-500 hover:text-white disabled:opacity-20"><ChevronLeft size={16} /></button>
-             <span className="text-[10px] font-mono text-[#60B4FF]">{lessonPage + 1}</span>
-             <button 
-                onClick={() => setLessonPage(lessonPage + 1)} 
-                disabled={(lessonPage + 1) * lessonsPerPage >= (data?.trades?.filter((t: any) => t.licao_do_dia && t.licao_do_dia.trim() !== "").length || 0)}
-                className="p-1 bg-[#0e1117] rounded border border-slate-800 text-slate-500 hover:text-white disabled:opacity-20"
-             >
-                <ChevronRight size={16} />
-             </button>
+            <button onClick={() => setLessonPage(Math.max(0, lessonPage - 1))} disabled={lessonPage === 0} className="p-1 bg-[#0e1117] rounded border border-slate-800 text-slate-500 hover:text-white disabled:opacity-20"><ChevronLeft size={16} /></button>
+            <span className="text-[10px] font-mono text-[#60B4FF]">{lessonPage + 1}</span>
+            <button
+              onClick={() => setLessonPage(lessonPage + 1)}
+              disabled={(lessonPage + 1) * lessonsPerPage >= (data?.trades?.filter((t: any) => t.licao_do_dia && t.licao_do_dia.trim() !== "").length || 0)}
+              className="p-1 bg-[#0e1117] rounded border border-slate-800 text-slate-500 hover:text-white disabled:opacity-20"
+            >
+              <ChevronRight size={16} />
+            </button>
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -497,18 +497,18 @@ const DashboardPage: React.FC = () => {
               .slice(lessonPage * lessonsPerPage, (lessonPage + 1) * lessonsPerPage)
               .map((trade: any) => (
                 <div key={trade.id} className="p-5 bg-[#0e1117] border border-slate-800 rounded-2xl shadow-lg flex flex-col justify-between">
-                   <div>
-                     <p className="text-xs text-slate-300 italic mb-6 leading-relaxed">"{trade.licao_do_dia}"</p>
-                   </div>
-                   <div className="space-y-4">
-                     <button className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 text-[9px] font-black uppercase tracking-widest text-[#60B4FF] transition-all group">
-                        <Bot className="w-3 h-3 group-hover:scale-110 transition-transform" /> Sugestão do Mentor
-                     </button>
-                     <div className="flex justify-between text-[8px] font-black uppercase text-slate-500 border-t border-slate-800 pt-3">
-                        <span>{new Date(trade.data).toLocaleDateString()}</span>
-                        <span className="text-[#60B4FF]">{trade.ativo}</span>
-                     </div>
-                   </div>
+                  <div>
+                    <p className="text-xs text-slate-300 italic mb-6 leading-relaxed">"{trade.licao_do_dia}"</p>
+                  </div>
+                  <div className="space-y-4">
+                    <button className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 text-[9px] font-black uppercase tracking-widest text-[#60B4FF] transition-all group">
+                      <Bot className="w-3 h-3 group-hover:scale-110 transition-transform" /> Sugestão do Mentor
+                    </button>
+                    <div className="flex justify-between text-[8px] font-black uppercase text-slate-500 border-t border-slate-800 pt-3">
+                      <span>{new Date(trade.data).toLocaleDateString()}</span>
+                      <span className="text-[#60B4FF]">{trade.ativo}</span>
+                    </div>
+                  </div>
                 </div>
               ))
           ) : <div className="col-span-full py-10 text-center text-slate-700 uppercase font-black text-[10px] border border-dashed border-slate-800 rounded-2xl">Aguardando reflexão...</div>}
@@ -517,14 +517,14 @@ const DashboardPage: React.FC = () => {
 
       <div className="bg-[#161b22] border border-slate-800 rounded-3xl p-8 mb-10 shadow-xl">
         <h3 className="text-xl font-black text-white uppercase tracking-widest italic mb-10">Performance por Dias e Ativos</h3>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
           <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8">
             <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6">Performance por Dia</h4>
-            <div className="h-[500px]">
+            <div className="h-[400px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data?.analytics?.by_day || []} margin={{ bottom: 40 }}>
                   <XAxis dataKey="dia_semana_pt" stroke="#475569" fontSize={10} axisLine={false} tickLine={false} interval={0} angle={-45} textAnchor="end" height={70} />
-                  <ReTooltip 
+                  <ReTooltip
                     contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
                     itemStyle={{ color: '#fff' }}
                     cursor={{ fill: 'rgba(255,255,255,0.05)' }}
@@ -532,7 +532,7 @@ const DashboardPage: React.FC = () => {
                   />
                   <Bar dataKey="resultado_r">
                     {(data?.analytics?.by_day || []).map((entry: any, index: number) => (
-                      <Cell key={`cell-${index}`} fill={entry.resultado_r >= 0 ? '#60B4FF' : '#f43f5e'} />
+                      <Cell key={`cell-${index}`} fill={entry.resultado_r >= 0 ? '#60B4FF' : '#64748b'} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -542,11 +542,11 @@ const DashboardPage: React.FC = () => {
 
           <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8">
             <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6">Performance por Sessão</h4>
-            <div className="h-[500px]">
+            <div className="h-[400px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data?.analytics?.by_session || []} margin={{ bottom: 40 }}>
                   <XAxis dataKey="session" stroke="#475569" fontSize={10} axisLine={false} tickLine={false} interval={0} angle={-45} textAnchor="end" height={70} />
-                  <ReTooltip 
+                  <ReTooltip
                     contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
                     itemStyle={{ color: '#fff' }}
                     cursor={{ fill: 'rgba(255,255,255,0.05)' }}
@@ -554,29 +554,31 @@ const DashboardPage: React.FC = () => {
                   />
                   <Bar dataKey="resultado_r">
                     {(data?.analytics?.by_session || []).map((entry: any, index: number) => (
-                      <Cell key={`cell-${index}`} fill={entry.resultado_r >= 0 ? '#60B4FF' : '#f43f5e'} />
+                      <Cell key={`cell-${index}`} fill={entry.resultado_r >= 0 ? '#60B4FF' : '#64748b'} />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
+        </div>
 
+        <div className="grid grid-cols-1 gap-8">
           <div className="bg-[#0e1117] border border-slate-800/50 rounded-2xl p-8">
             <h4 className="text-slate-500 font-bold uppercase text-[10px] tracking-widest mb-6">Performance por Ativo</h4>
             <div className="h-[500px]">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data?.analytics?.by_asset?.slice(0, 10) || []} margin={{ bottom: 40 }}>
-                  <XAxis dataKey="ativo" stroke="#475569" fontSize={10} axisLine={false} tickLine={false} interval={0} angle={-45} textAnchor="end" height={70} />
-                  <ReTooltip 
+                <BarChart data={data?.analytics?.by_asset?.slice(0, 15) || []} margin={{ bottom: 60, left: 20, right: 20 }}>
+                  <XAxis dataKey="ativo" stroke="#475569" fontSize={11} fontWeight="bold" axisLine={false} tickLine={false} interval={0} angle={0} height={40} />
+                  <ReTooltip
                     contentStyle={{ backgroundColor: '#0e1117', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontSize: '11px' }}
                     itemStyle={{ color: '#fff' }}
                     cursor={{ fill: 'rgba(255,255,255,0.05)' }}
                     formatter={(value: any) => [`${Number(value).toFixed(2)}R`, 'Resultado']}
                   />
                   <Bar dataKey="resultado_r">
-                    {(data?.analytics?.by_asset?.slice(0, 10) || []).map((entry: any, index: number) => (
-                      <Cell key={`cell-${index}`} fill={entry.resultado_r >= 0 ? '#60B4FF' : '#f43f5e'} />
+                    {(data?.analytics?.by_asset?.slice(0, 15) || []).map((entry: any, index: number) => (
+                      <Cell key={`cell-${index}`} fill={entry.resultado_r >= 0 ? '#60B4FF' : '#64748b'} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -587,14 +589,14 @@ const DashboardPage: React.FC = () => {
       </div>
 
       <div className="bg-[#0e1117] border border-slate-800 rounded-3xl p-8 shadow-2xl mb-10">
-         <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider italic flex items-center gap-2">
-            <ArrowDownCircle className="w-5 h-5 text-[#60B4FF]" /> Galeria de Operações
-         </h3>
+        <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider italic flex items-center gap-2">
+          <ArrowDownCircle className="w-5 h-5 text-[#60B4FF]" /> Galeria de Operações
+        </h3>
         <TradeGallery trades={filteredTrades || []} useR={useR} />
       </div>
 
       <div className="flex justify-center mt-10">
-        <button onClick={handleExportPdf} className="px-8 py-4 bg-white/5 hover:bg-white/10 text-white font-bold uppercase tracking-widest rounded-2xl border border-white/10 transition-all">📄 Gerar Relatório PDF Profissional</button>
+        <button onClick={handleExportPdf} className="px-8 py-4 bg-white/5 hover:bg-white/10 text-white font-bold uppercase tracking-widest rounded-2xl border border-white/10 transition-all">📄 Gerar Relatório PDF Do Período</button>
       </div>
 
       <style>{`

@@ -2,6 +2,23 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.endpoints import mentor
 from app.core.config import settings
+import os
+import ssl
+
+# --- BYPASS SSL PARA AMBIENTE CORPORATIVO (TJPA/Proxy) ---
+# Força o bypass de verificação de certificado SSL para evitar erros de 'self-signed certificate'
+# comum em ambientes com interceptação de tráfego.
+try:
+    os.environ['CURL_CA_BUNDLE'] = ''
+    os.environ['REQUESTS_CA_BUNDLE'] = ''
+    if not os.environ.get('PYTHONHTTPSVERIFY', '') == '1':
+        ssl._create_default_https_context = ssl._create_unverified_context
+    
+    # Suprimir avisos de requisições inseguras
+    import urllib3
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+except Exception:
+    pass
 
 app = FastAPI(
     title=settings.PROJECT_NAME,

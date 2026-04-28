@@ -224,67 +224,6 @@ const Execucao = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-         {/* Performance por Dia */}
-         <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8">
-            <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider flex items-center gap-2">
-               <BarChart3 className="w-5 h-5 text-emerald-400" />
-               Performance por Dia da Semana
-            </h3>
-            <div className="h-64 flex items-center justify-center">
-               {analytics?.by_day && analytics.by_day.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                     <BarChart data={analytics.by_day}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
-                        <XAxis dataKey="dia_semana_pt" stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} />
-                        <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} />
-                        <Tooltip 
-                           contentStyle={{ backgroundColor: '#1a1e23', border: 'none', borderRadius: '12px' }}
-                           itemStyle={{ color: '#10b981' }}
-                        />
-                        <Bar dataKey="resultado_r" radius={[8, 8, 0, 0]}>
-                           {analytics.by_day.map((entry: any, index: number) => (
-                              <Cell key={`cell-${index}`} fill={entry.resultado_r >= 0 ? '#10b981' : '#f43f5e'} fillOpacity={0.6} />
-                           ))}
-                        </Bar>
-                     </BarChart>
-                  </ResponsiveContainer>
-               ) : (
-                  <p className="text-gray-600 text-xs font-bold uppercase tracking-widest italic">Aguardando dados semanais...</p>
-               )}
-            </div>
-         </div>
-
-         {/* Ativos mais Lucrativos */}
-         <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8">
-            <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider flex items-center gap-2">
-               <TrendingUp className="w-5 h-5 text-emerald-400" />
-               Performance por Ativo
-            </h3>
-            <div className="h-64 flex items-center justify-center">
-               {analytics?.by_asset && analytics.by_asset.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                     <BarChart layout="vertical" data={analytics.by_asset.slice(0, 6)}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" horizontal={false} />
-                        <XAxis type="number" stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} />
-                        <YAxis dataKey="ativo" type="category" stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} width={80} />
-                        <Tooltip 
-                           contentStyle={{ backgroundColor: '#1a1e23', border: 'none', borderRadius: '12px' }}
-                           itemStyle={{ color: '#10b981' }}
-                        />
-                        <Bar dataKey="resultado_r" radius={[0, 8, 8, 0]}>
-                           {analytics.by_asset.map((entry: any, index: number) => (
-                              <Cell key={`cell-${index}`} fill={entry.resultado_r >= 0 ? '#10b981' : '#f43f5e'} fillOpacity={0.6} />
-                           ))}
-                        </Bar>
-                     </BarChart>
-                  </ResponsiveContainer>
-               ) : (
-                  <p className="text-gray-600 text-xs font-bold uppercase tracking-widest italic">Analisando performance de ativos...</p>
-               )}
-            </div>
-         </div>
-      </div>
     </div>
   );
 };

@@ -176,7 +176,7 @@ def calculate_avg_mae_winners(df: pd.DataFrame) -> float:
     winners = df[df[RESULTADO_R_COL] > 0]
     if winners.empty:
         return 0.0
-    return float(winners['mae'].abs().mean() * 100.0)
+    return float(winners['mae'].abs().mean())
 
 def calculate_avg_mfe_losers(df: pd.DataFrame) -> float:
     if df.empty or 'mfe' not in df.columns:

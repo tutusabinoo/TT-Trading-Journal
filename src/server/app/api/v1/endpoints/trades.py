@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from app.core.auth import get_current_user
 from app.services.firebase_service import save_trade, get_trades, update_trade, delete_trade
 from pydantic import BaseModel
-from datetime import date
-from typing import Optional
+from datetime import date, datetime
+from typing import Optional, Union
 import pandas as pd
 import io
 
@@ -14,30 +14,49 @@ class TradeCreate(BaseModel):
     direcao: str
     setup: Optional[str] = "SMT"
     resultado_r: float
-    data: date
+    data: Union[date, datetime, str]
     erro_comum: Optional[str] = None
     motivo_stop: Optional[str] = None
     licao_do_dia: Optional[str] = None
+    sentimento: Optional[str] = None
+    mfe: Optional[float] = None
+    mae: Optional[float] = None
+    pnl_usd: Optional[float] = None
+    resultado_financeiro: Optional[float] = None
+    valor_risco_r: Optional[float] = None
     imagem_url: Optional[str] = None
     conta_id: Optional[str] = None
+    tipo: Optional[str] = None
+    session: Optional[str] = None
+    checklist_score: Optional[int] = None
 
 class TradeUpdate(BaseModel):
     ativo: Optional[str] = None
     direcao: Optional[str] = None
     setup: Optional[str] = None
     resultado_r: Optional[float] = None
-    data: Optional[date] = None
+    data: Optional[Union[date, datetime, str]] = None
     erro_comum: Optional[str] = None
     motivo_stop: Optional[str] = None
     licao_do_dia: Optional[str] = None
+    sentimento: Optional[str] = None
+    mfe: Optional[float] = None
+    mae: Optional[float] = None
+    pnl_usd: Optional[float] = None
+    resultado_financeiro: Optional[float] = None
+    valor_risco_r: Optional[float] = None
     imagem_url: Optional[str] = None
     conta_id: Optional[str] = None
+    tipo: Optional[str] = None
+    session: Optional[str] = None
+    checklist_score: Optional[int] = None
 
 @router.post("/")
 async def create_trade(trade: TradeCreate, user = Depends(get_current_user)):
     user_id = user.get("uid")
     trade_data = trade.model_dump()
-    trade_data["data"] = trade_data["data"].isoformat()
+    if isinstance(trade_data["data"], (date, datetime)):
+        trade_data["data"] = trade_data["data"].isoformat()
     
     # Lógica de Disciplina (Resolução de Ação Automática)
     if trade_data.get("motivo_stop"):
@@ -50,6 +69,12 @@ async def create_trade(trade: TradeCreate, user = Depends(get_current_user)):
             if motivo in rules:
                 trade_data["acao"] = rules[motivo]
     
+    # Sincronização Legada
+    if "direcao" in trade_data and not trade_data.get("tipo"):
+        trade_data["tipo"] = trade_data["direcao"]
+    if "pnl_usd" in trade_data and not trade_data.get("resultado_financeiro"):
+        trade_data["resultado_financeiro"] = trade_data["pnl_usd"]
+    
     save_trade(user_id, trade_data)
     return {"status": "success", "message": "Trade adicionado com sucesso"}
 
@@ -57,8 +82,15 @@ async def create_trade(trade: TradeCreate, user = Depends(get_current_user)):
 async def edit_trade(trade_id: str, trade: TradeUpdate, user = Depends(get_current_user)):
     trade_data = trade.model_dump(exclude_unset=True)
     if "data" in trade_data and trade_data["data"]:
-        trade_data["data"] = trade_data["data"].isoformat()
+        if isinstance(trade_data["data"], (date, datetime)):
+            trade_data["data"] = trade_data["data"].isoformat()
     
+    # Sincronização Legada
+    if "direcao" in trade_data:
+        trade_data["tipo"] = trade_data["direcao"]
+    if "pnl_usd" in trade_data:
+        trade_data["resultado_financeiro"] = trade_data["pnl_usd"]
+        
     user_id = user.get("uid")
     update_trade(user_id, trade_id, **trade_data)
     return {"status": "success", "message": "Trade atualizado com sucesso"}

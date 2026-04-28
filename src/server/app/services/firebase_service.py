@@ -181,3 +181,14 @@ def get_credit_balance(user_id):
 def consume_credits(user_id, quantidade=1):
     doc_ref = db.collection("users_config").document(user_id)
     doc_ref.set({"credits": firestore.Increment(-quantidade)}, merge=True)
+
+def salvar_mensagem_mentor_firebase(user_id, role, content):
+    """Salva uma mensagem do chat do Mentor IA para o usuário."""
+    from datetime import datetime, timezone
+    dados = {
+        "user_id": user_id,
+        "role": role,
+        "content": content,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    db.collection("mentor_chat_history").add(dados)
