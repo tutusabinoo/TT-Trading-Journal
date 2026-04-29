@@ -22,6 +22,6 @@ class Settings:
     
     # Vector Store
     VECTOR_STORE_PATH: str = "vector_store"
-    KNOWLEDGE_DIR: str = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "openAPI's")
+    KNOWLEDGE_DIR: str = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))), "openAPI's")
 
 settings = Settings()

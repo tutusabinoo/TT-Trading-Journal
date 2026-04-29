@@ -72,7 +72,8 @@ async def chat_with_mentor_stream(req: ChatRequest, user = Depends(get_current_u
         mentor_service.generate_chat_stream(
             user_id=user_id,
             user_query=req.message,
-            chat_history=req.history
+            chat_history=req.history,
+            image_data=req.image_data
         ),
         media_type="text/event-stream"
     )

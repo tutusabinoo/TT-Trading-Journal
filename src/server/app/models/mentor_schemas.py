@@ -4,6 +4,7 @@ from typing import Optional
 class ChatRequest(BaseModel):
     trade_id: Optional[str] = None
     message: str
+    image_data: Optional[str] = None
     history: Optional[list] = []
 
 class ChatResponse(BaseModel):

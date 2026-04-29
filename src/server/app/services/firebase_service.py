@@ -36,15 +36,15 @@ if not firebase_admin._apps:
             break
             
     if found_path:
-        print(f"✅ Firebase Service Account encontrado em: {found_path}")
+        print(f"Firebase Service Account encontrado em: {found_path}")
         cred = credentials.Certificate(found_path)
         firebase_admin.initialize_app(cred)
     else:
         try:
-            print("⚠️ Aviso: serviceAccountKey.json não encontrado. Tentando inicialização padrão.")
+            print("Aviso: serviceAccountKey.json nao encontrado. Tentando inicializacao padrao.")
             firebase_admin.initialize_app()
         except Exception as e:
-            print(f"❌ Erro Crítico: Não foi possível inicializar Firebase Admin: {e}")
+            print(f"Erro Critico: Nao foi possivel inicializar Firebase Admin: {e}")
 
 db = firestore.client()
 
@@ -154,27 +154,40 @@ def get_credit_balance(user_id):
     doc_ref = db.collection("users_config").document(user_id)
     doc = doc_ref.get()
     
-    today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today_utc = datetime.now(timezone.utc).date()
     default_credits = 10
     
     if doc.exists:
         dados = doc.to_dict()
-        last_reset = dados.get("last_credit_reset", "")
+        last_usage_val = dados.get("last_usage_date")
         
-        if last_reset != today_utc:
-            # Novo dia, resetar créditos
-            doc_ref.update({
-                "credits": default_credits,
-                "last_credit_reset": today_utc
-            })
-            return default_credits
+        last_usage_date = None
+        if last_usage_val:
+            try:
+                if hasattr(last_usage_val, "date"):
+                    last_usage_date = last_usage_val.date()
+                else:
+                    last_usage_date = datetime.strptime(str(last_usage_val)[:10], "%Y-%m-%d").date()
+            except Exception:
+                last_usage_date = None
+        
+        if last_usage_date is None or today_utc > last_usage_date:
+            # Novo dia, resetar créditos preservando saldo se for maior que 10
+            current_credits = int(dados.get("credits", 0))
+            new_credits = max(current_credits, default_credits)
+            
+            doc_ref.set({
+                "credits": new_credits,
+                "last_usage_date": datetime.combine(today_utc, datetime.min.time(), tzinfo=timezone.utc)
+            }, merge=True)
+            return new_credits
         
         return int(dados.get("credits", default_credits))
     else:
         # Criar config inicial
         doc_ref.set({
             "credits": default_credits,
-            "last_credit_reset": today_utc
+            "last_usage_date": datetime.combine(today_utc, datetime.min.time(), tzinfo=timezone.utc)
         }, merge=True)
         return default_credits
 
