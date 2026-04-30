@@ -2,8 +2,6 @@ services:
   backend:
     build: ./src/server
     container_name: tt-backend
-    ports:
-      - "8000:8000"
     volumes:
       - ./openAPI's/conhecimento_IA.txt:/openAPI's/conhecimento_IA.txt
       - ./logs:/app/logs
