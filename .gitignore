@@ -24,3 +24,7 @@ Thumbs.db
 # IDEs
 .vscode/
 .idea/
+
+vector_store/
+serviceAccountKey.json
+run_local.bat
