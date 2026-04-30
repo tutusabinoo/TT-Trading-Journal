@@ -1,24 +1,25 @@
-version: '3.8'
-
 services:
-  tt-journal:
-    build: .
-    container_name: tt-trading-journal
-    restart: always
+  backend:
+    build: ./src/server
+    container_name: tt-backend
     ports:
-      - "8501:8501"
+      - "8000:8000"
     volumes:
-      # Mount the .streamlit directory to manage secrets outside the container
-      - ./.streamlit:/app/.streamlit
-      # Mounting other potential data directories (optional - uncomment if needed)
-      # - ./pics:/app/pics
-      # - ./vector_store:/app/vector_store
+      - ./openAPI's/conhecimento_IA.txt:/openAPI's/conhecimento_IA.txt
+      - ./logs:/app/logs
     environment:
-      # Set timezone to Brazil/Sao Paulo for correct journaling timestamps
-      - TZ=America/Sao_Paulo
-    # Limit logging to prevent disk filling up
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+      - PYTHONUNBUFFERED=1
+    restart: always
+
+  frontend:
+    build: ./src/client
+    container_name: tt-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: always
+
+networks:
+  default:
+    name: tt-network

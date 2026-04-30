@@ -1,101 +1,87 @@
-# 📈 TT Trading Journal
+# 📈 TT Trading Terminal
 
 <div align="center">
-  <h3>Ecossistema completo de gestão e mentoria para Traders e Hodlers</h3>
+  <h3>Ecossistema Profissional de Gestão e Mentoria para Traders e Hodlers</h3>
+  <p>Arquitetura Moderna: React + FastAPI + Docker</p>
 </div>
 
 ---
 
-## 1. Visão Geral do Produto
-O **TT Trading Journal** é um ecossistema abrangente desenvolvido para traders, investidores de longo prazo (hodlers) e mentores operacionais. A plataforma oferece uma transição fluida e contínua entre dois mundos principais:
+## 1. Visão Geral
+O **TT Trading Terminal** é a evolução da plataforma de trading journal, agora reconstruída com tecnologias de ponta para oferecer performance, escalabilidade e uma experiência de usuário de nível institucional.
 
-* **Modo Trader**: Funciona como um diário operacional de alta precisão focado em gestão de risco, acompanhamento diário das execuções, análise probabilística dos setups e diário de aprendizados (lições do dia).
-* **Modo Hodler**: Voltado para gestão de patrimônio e investimentos de longo prazo, com recursos de meta de alocação de ativos e mecanismos dinâmicos de rebalanceamento de carteiras.
-
-A união destes dois módulos em um só ambiente, auxiliada por Inteligência Artificial (**AI Mentor**) e gestão educacional (Módulo de Mentoria), transforma a ferramenta em uma máquina de acompanhamento da evolução profissional e financeira do investidor.
+*   **Modo Trader**: Diário operacional de alta precisão com foco em gestão de risco e disciplina.
+*   **Modo Hodler**: Gestão patrimonial com rebalanceamento dinâmico de carteira.
+*   **IA Mentor**: Tutor inteligente treinado na metodologia do seu mentor via RAG.
 
 ---
 
 ## 2. Arquitetura do Sistema
-O projeto é estruturado em componentes modulares garantindo facilidade de manutenção e escalabilidade.
+
+O sistema foi migrado de um monolito Streamlit para uma arquitetura desacoplada:
 
 ### ⚡ Stack Tecnológica
-* 🎨 **Frontend**: Streamlit (Interface em Python puro, dashboards dinâmicos e UIs interativas).
-* 🗄️ **Backend/Database**: Firebase/Firestore para persistência de dados do usuário e autenticação segura.
-* 🤖 **IA Mentor (RAG)**: Arquitetura avançada de Recuperação Aumentada de Geração utilizando **LangChain** e **Google Gemini Embeddings**.
-* 💾 **Vector Database**: **FAISS (Facebook AI Similarity Search)** para busca semântica de alta performance.
-* ⚡ **Dados de Mercado**: API da KuCoin para cotações de criptoativos em tempo real.
+*   🎨 **Frontend**: React 18 + Vite + Tailwind CSS (Interface moderna, responsiva e de alta fidelidade).
+*   ⚡ **Backend**: FastAPI (Python 3.11) - API de alta performance e baixa latência.
+*   🤖 **IA Mentor (RAG)**: LangChain + Google Gemini Embeddings + FAISS.
+*   🗄️ **Banco de Dados**: Firebase Firestore (Persistência) e Firebase Auth (Segurança).
+*   🐳 **Infraestrutura**: Docker & Docker Compose para orquestração de containers.
 
-### 📂 Estrutura de Pastas e Módulos
-* `modules/rag_system.py`: Núcleo de inteligência que gerencia o ciclo de vida dos vetores.
-* `vector_store/`: Diretório de persistência do índice FAISS (gerado dinamicamente).
-* `views/`: Telas e componentes visuais (ex: dashboard, mentor, hodler_dashboard).
-* `logic/`: Núcleo de regras de negócio (calculadoras, macro_calendar, prices).
-* `database/`: Conexão de baixo nível com Firebase e definições de modelos.
-
----
-
-## 3. Funcionalidades Principais (Módulo Trader)
-O centro nervoso focado no operacional de curto prazo e na correta execução com gestão de risco absoluta:
-
-* 💼 **Gestão de Múltiplas Contas**: Alternância dinâmica entre diferentes carteiras (Fondeada, Pessoal, etc).
-* 🧮 **Calculadora de Risco (1R)**: Dimensionamento automático do lote baseado no risco estipulado.
-* ✅ **Checklist de Probabilidade**: Confluência de regras por estratégia e registro de lições do dia.
-* ⚠️ **Sistema de Ações Corretivas**: Sistema disciplinar que impõe travas operacionais ao fugir do plano.
-* 📈 **Biblioteca de Conteúdos**: Repositório de resumos, imagens e textos das aulas para consulta.
+### 📂 Estrutura do Repositório
+*   `src/client/`: Aplicação frontend React.
+*   `src/server/`: API backend FastAPI.
+*   `openAPI's/`: Base de conhecimento para o IA Mentor.
+*   `legacy/`: Arquivo histórico do sistema antigo (Streamlit).
+*   `docker-compose.yml`: Orquestração completa do ambiente.
+*   `deploy.sh`: Script automatizado para deploy em produção (DigitalOcean).
 
 ---
 
-## 4. Funcionalidades Principais (Módulo Hodler)
-Ferramental institucional destinado à custódia e visão ampla do capital patrimonial:
+## 3. Como Rodar o Projeto
 
-* 🎯 **Configuração de Carteira Ideal**: Definição de metas percentuais customizadas ativo por ativo.
-* ⚖️ **Dashboard de Rebalanceamento**: Comparação visual da "Exposição Atual" vs "Meta Desejada".
-* 📈 **Benchmark BTC**: Gráfico comparativo de desempenho contra o Bitcoin.
-* 🔗 **Integração KuCoin**: Preços em tempo real garantindo o reflexo do patrimônio líquido flutuante.
+### 🐳 Via Docker (Recomendado)
+Certifique-se de ter o Docker e Docker Compose instalados.
+
+1.  Configure as variáveis de ambiente no arquivo `.env` na raiz.
+2.  Coloque o seu `serviceAccountKey.json` em `src/server/`.
+3.  Execute o comando:
+    ```bash
+    docker-compose up --build
+    ```
+4.  Acesse o frontend em `http://localhost` e o backend em `http://localhost:8000`.
+
+### 🛠️ Desenvolvimento Local
+
+**Backend:**
+```bash
+cd src/server
+python -m venv .venv
+source .venv/bin/activate  # ou .venv\Scripts\activate no Windows
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+**Frontend:**
+```bash
+cd src/client
+npm install
+npm run dev
+```
 
 ---
 
-## 5. Módulo de Mentoria (Multi-User/Admin)
-Plataforma unificada para educadores e alunos:
+## 4. Deploy em Produção (DigitalOcean)
 
-* 🎓 **Sistema White Label**: Organização de hierarquias em formato Multi-Tenant.
-* 🤝 **Histórico Didático**: Compartilhamento de trades reais e setups para fins instrucionais.
-* 👁️ **Acesso Direto**: O mentor investiga métricas e gargalos comportamentais diretamente na conta do aluno.
-
----
-
-## 6. Inteligência Artificial (IA Mentor)
-O **IA Mentor** utiliza a arquitetura **RAG (Retrieval-Augmented Generation)** para fornecer respostas baseadas estritamente na metodologia do mentor.
-
-* 🧠 **Base de Conhecimento Dinâmica**: Consome arquivos `.txt` (SMC, ICT e transcrições) e os transforma em biblioteca vetorial.
-* 🔄 **Sincronização Ativa (Watchdog)**: Monitora a pasta de conhecimento e re-indexa automaticamente ao detectar mudanças.
-* 📍 **Citações de Precisão**: A IA cita expressamente qual "Episódio" ou "Seção" foi consultado.
-* 📚 **Escalabilidade**: Suporte para múltiplos arquivos de conhecimento unificados.
-
-> **Nota**: O banco de vetores local (`vector_store/`) é gerado automaticamente na primeira execução a partir dos arquivos de conhecimento disponíveis.
+Para realizar o deploy automático, utilize o script fornecido:
+```bash
+chmod +x deploy.sh
+./deploy.sh
+```
 
 ---
 
-## 7. Configuração e Instalação
+## 5. Histórico e Legado
+O código original em Streamlit foi movido para a pasta `/legacy`. Ele serve como referência para a lógica de negócio original, mas não é mais utilizado na execução principal do sistema.
 
-### ⚙️ Pré-requisitos & Dependências
-Instale todas as referências do gerenciador de pacotes:
-Bashpip install -r requirements.txt
-Obs.: As dependências principais contemplam pacotes como streamlit, pandas, firebase-admin, google-generativeai.
-### 🔑 Variáveis de Ambiente (.env)
-Crie o arquivo .env localizado na raiz e popule-o com o descritivo de conexões aos ambientes Cloud do Firebase Auth/DB e IA:
-envFIREBASE_API_KEY="AIzaSyDT..."
-FIREBASE_AUTH_DOMAIN="seu_app.firebaseapp.com"
-FIREBASE_PROJECT_ID="projeto-foo"
-FIREBASE_STORAGE_BUCKET="bucket.app"
-FIREBASE_SENDER_ID="12345..."
-FIREBASE_APP_ID="1:..."
-GEMINI_API_KEY="AIzaSy..."  # Integração GenAI para o IA Mentor
-*Observação de Segurança: Assegure a hospedagem integral e correta do certificado de chaves serviceAccountKey.json fornecida pelo Google Cloud.*
-### 🚀 Rodando o Sistema Localmente
-Após validar as bibliotecas de ambiente virtual e as variáveis carregadas localmente em sua sessão cmd / powershell:
-Bashstreamlit run app.py
-A partir desse comando a interface inicializará um localhost via porta web http://localhost:8501.
-
-"Idealizado e desenvolvido por um desenvolvedor e trader"
+---
+*"Disciplina, Dados e Mentoria — O terminal definitivo para dominar o mercado."*

@@ -1,9 +1,27 @@
-.env
-serviceAccountKey.json
-trades.db
+# Node dependencies and build
+node_modules/
+dist/
+.vite/
+
+# Python dependencies and cache
 __pycache__/
-.streamlit/
-*.pyc
+*.py[cod]
+*$py.class
 .venv/
+venv/
+ENV/
 .env
-vector_store/
+
+# Logs and OS files
+logs/
+*.log
+.DS_Store
+Thumbs.db
+
+# Firebase/Secrets (keep them out of git)
+serviceAccountKey.json
+*.local.json
+
+# IDEs
+.vscode/
+.idea/
