@@ -34,6 +34,8 @@ export interface Trade {
   acao?: string;
   acao_concluida?: number;
   sentimento?: string;
+  checklist_score?: number;
+  resultado_usd_calc?: number;
   mentor_suggestion?: string;
   feedback_date?: string;
 }
