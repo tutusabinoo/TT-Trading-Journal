@@ -11,6 +11,7 @@ import { useAuth } from './hooks/useAuth';
 
 // Pages
 const LandingPage = lazy(() => import('./pages/LandingPage'));
+const PlanosPage = lazy(() => import('./pages/PlanosPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
@@ -61,6 +62,7 @@ const AppRoutes = () => {
         {/* Public Layout */}
         <Route element={<PublicLayout />}>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/planos" element={<PlanosPage />} />
           <Route path="/contato" element={<ContactPage />} />
           <Route path="/login" element={<LoginPage />} />
         </Route>
