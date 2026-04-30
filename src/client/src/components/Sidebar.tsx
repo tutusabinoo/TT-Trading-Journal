@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Activity,
@@ -32,10 +32,11 @@ const Sidebar = ({ isOpen = true, setIsOpen }: SidebarProps) => {
   const { user, logout, isMentor } = useAuth();
   const { workMode, setWorkMode } = useUI();
   const { accounts, activeAccount, activeAccountId, setActiveAccountId, loading } = useAccounts();
-
+  const navigate = useNavigate();
 
   const handleLogout = async () => {
     try {
+      navigate('/');
       await logout();
     } catch (error) {
       console.error("Erro ao sair:", error);

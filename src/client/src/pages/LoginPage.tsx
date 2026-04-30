@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LogIn, Terminal, Loader2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 
 const LoginPage = () => {
   const [email, setEmail] = useState('');
@@ -29,10 +29,14 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[70vh] space-y-12 animate-in zoom-in duration-700">
-      <div className="w-16 h-16 rounded-2xl bg-gradient-premium flex items-center justify-center shadow-2xl shadow-emerald-500/30">
+    <div className="flex flex-col items-center justify-center min-h-[70vh] space-y-12 animate-in zoom-in duration-700 relative">
+      <Link 
+        to="/" 
+        className="w-16 h-16 rounded-2xl bg-gradient-premium flex items-center justify-center shadow-2xl shadow-emerald-500/30 hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+        title="Voltar para a Vitrine"
+      >
         <Terminal className="text-dark w-10 h-10" />
-      </div>
+      </Link>
 
       <div className="glass p-12 rounded-3xl w-full max-w-md space-y-8 border border-white/10 shadow-2xl">
         <div className="text-center space-y-3">
