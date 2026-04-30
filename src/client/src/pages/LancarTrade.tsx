@@ -4,13 +4,11 @@ import { useAuth } from '../hooks/useAuth';
 import { useAccounts } from '../contexts/AccountContext';
 import {
   PlusCircle,
-  Target,
   BrainCircuit,
   Activity,
   AlertTriangle,
   Check,
-  Loader2,
-  CalendarDays
+  Loader2
 } from 'lucide-react';
 
 const MOTIVOS_STOP = ["", "Stop de jogo", "Erro técnico/de leitura", "Erro de disciplina"];

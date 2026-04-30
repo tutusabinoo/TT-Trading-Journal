@@ -5,7 +5,6 @@ import {
   Activity,
   History,
   Bot,
-  ClipboardCheck,
   BookOpen,
   Calendar,
   Import,
@@ -15,15 +14,12 @@ import {
   PieChart,
   PlusSquare,
   LogOut,
-  Terminal,
   Zap,
   ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useUI } from '../contexts/UIContext';
 import { useAccounts } from '../contexts/AccountContext';
-
-const ADMIN_EMAIL = 'arthursabino08@gmail.com';
 
 const Sidebar = () => {
   const location = useLocation();

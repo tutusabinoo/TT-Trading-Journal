@@ -19,7 +19,6 @@ logs/
 Thumbs.db
 
 # Firebase/Secrets (keep them out of git)
-serviceAccountKey.json
 *.local.json
 
 # IDEs
