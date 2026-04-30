@@ -3,23 +3,29 @@
 # Exit on error
 set -e
 
-echo "🚀 Iniciando deploy do TT Trading Terminal..."
+echo "🚀 Iniciando orquestração do TT Trading Terminal..."
 
-# Git updates
-echo "📥 Buscando atualizações do Git..."
-git checkout frontend-para-react
-git pull origin frontend-para-react
+# 1. Verificações de Segurança
+echo "🔍 Validando dependências críticas..."
 
-# Prepare environment
+if [ ! -f "src/server/serviceAccountKey.json" ]; then
+    echo "❌ ERRO: src/server/serviceAccountKey.json não encontrado!"
+    echo "Certifique-se de que a credencial do Firebase está no local correto antes de prosseguir."
+    exit 1
+fi
+
+echo "✅ Credenciais do Firebase detectadas."
+
+# 2. Preparar ambiente
 mkdir -p logs
 
-# Build and start containers
-echo "🏗️ Construindo e subindo containers..."
-docker-compose up --build -d
+# 3. Orquestração Docker V2
+echo "🏗️ Construindo e subindo containers (Docker V2)..."
+docker compose up --build -d
 
-# Cleanup
-echo "🧹 Limpando imagens órfãs..."
+# 4. Limpeza
+echo "🧹 Limpando imagens órfãs e caches..."
 docker image prune -f
 
-echo "✅ Deploy finalizado com sucesso!"
+echo "✅ Orquestração finalizada com sucesso!"
 echo "🌐 Acesse o sistema na porta 80."
