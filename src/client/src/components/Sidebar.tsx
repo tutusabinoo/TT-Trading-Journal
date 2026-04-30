@@ -46,8 +46,8 @@ const Sidebar = () => {
     <Link
       to={to}
       className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 group ${isActive(to)
-          ? 'bg-gradient-premium text-dark font-bold shadow-lg shadow-emerald-500/10'
-          : 'text-gray-400 hover:text-emerald-400 hover:bg-white/5'
+        ? 'bg-gradient-premium text-dark font-bold shadow-lg shadow-emerald-500/10'
+        : 'text-gray-400 hover:text-emerald-400 hover:bg-white/5'
         }`}
     >
       <Icon className={`w-4 h-4 ${isActive(to) ? 'text-dark' : 'group-hover:text-emerald-400'}`} />
