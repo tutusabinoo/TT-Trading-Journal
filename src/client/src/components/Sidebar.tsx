@@ -15,13 +15,19 @@ import {
   PlusSquare,
   LogOut,
   Zap,
-  ShieldCheck
+  ShieldCheck,
+  X
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useUI } from '../contexts/UIContext';
 import { useAccounts } from '../contexts/AccountContext';
 
-const Sidebar = () => {
+interface SidebarProps {
+  isOpen?: boolean;
+  setIsOpen?: (isOpen: boolean) => void;
+}
+
+const Sidebar = ({ isOpen = true, setIsOpen }: SidebarProps) => {
   const location = useLocation();
   const { user, logout, isMentor } = useAuth();
   const { workMode, setWorkMode } = useUI();
@@ -41,6 +47,7 @@ const Sidebar = () => {
   const NavLink = ({ to, icon: Icon, children }: { to: string, icon: any, children: React.ReactNode }) => (
     <Link
       to={to}
+      onClick={() => setIsOpen && setIsOpen(false)}
       className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 group ${isActive(to)
         ? 'bg-gradient-premium text-dark font-bold shadow-lg shadow-emerald-500/10'
         : 'text-gray-400 hover:text-emerald-400 hover:bg-white/5'
@@ -58,9 +65,17 @@ const Sidebar = () => {
   );
 
   return (
-    <div className="fixed left-0 top-0 h-full w-64 bg-[#0e1117] border-r border-white/5 z-50 flex flex-col overflow-y-auto">
+    <div className={`fixed left-0 top-0 h-full w-64 bg-[#0e1117] border-r border-white/5 z-50 flex flex-col overflow-y-auto transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}>
       {/* Brand Section */}
-      <div className="p-6 flex flex-col items-center justify-center text-center">
+      <div className="p-6 flex flex-col items-center justify-center text-center relative">
+        {setIsOpen && (
+          <button 
+            onClick={() => setIsOpen(false)}
+            className="absolute top-4 right-4 md:hidden p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
         <img
           src="https://cdn-icons-png.flaticon.com/512/15753/15753726.png"
           alt="TT Logo"
