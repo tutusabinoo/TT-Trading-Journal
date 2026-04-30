@@ -85,7 +85,7 @@ const Execucao = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10 animate-in fade-in duration-500">
+    <div className="max-w-7xl mx-auto px-6 pt-10 pb-12 animate-in fade-in duration-500">
       <div className="flex items-center gap-4 mb-10">
         <div className="p-3 bg-emerald-500/10 rounded-2xl">
           <Activity className="w-8 h-8 text-emerald-400" />

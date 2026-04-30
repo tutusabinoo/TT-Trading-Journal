@@ -164,7 +164,7 @@ const DashboardPage: React.FC = () => {
   }
 
   return (
-    <div className="p-8 max-w-[1600px] mx-auto animate-in fade-in duration-700">
+    <div className="px-8 pt-10 pb-12 max-w-[1600px] mx-auto animate-in fade-in duration-700">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
         <div>
           <div className="flex items-center gap-3 mb-1">

@@ -48,7 +48,7 @@ const StatCard: React.FC<StatCardProps> = ({
 
   return (
     <div 
-      className={`group relative overflow-hidden bg-[#0e1117] border ${colors.border} rounded-2xl p-6 transition-all duration-300 hover:border-[#60B4FF]/30 shadow-sm`}
+      className={`group relative overflow-hidden bg-[#1a1e23] border border-[#2d3748] rounded-2xl p-6 transition-all duration-300 hover:border-[#60B4FF]/30 shadow-sm`}
       title={tooltip}
     >
       <div className="flex justify-between items-start mb-4">

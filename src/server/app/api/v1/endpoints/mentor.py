@@ -2,28 +2,64 @@ from fastapi import APIRouter, HTTPException, Depends, status
 from fastapi.responses import StreamingResponse
 from app.models.mentor_schemas import ChatRequest, ChatResponse
 from app.services.mentor_service import MentorService
-from app.services.firebase_service import db, get_credit_balance
+from app.services.firebase_service import (
+    db, 
+    get_credit_balance, 
+    get_shared_mentees, 
+    get_mentee_trades, 
+    get_user_config,
+    get_mentee_summary
+)
 from app.core.auth import get_current_user
 from google.cloud.firestore_v1.base_query import FieldFilter
 
 router = APIRouter()
 mentor_service = MentorService()
 
-@router.get("/mentees")
-async def list_mentees(user = Depends(get_current_user)):
-    if user.get("email") != "arthursabino08@gmail.com":
+ADMIN_EMAIL = "arthursabino08@gmail.com"
+
+async def verify_mentor(user = Depends(get_current_user)):
+    user_id = user.get("uid")
+    # Admin é sempre mentor
+    if user.get("email") == ADMIN_EMAIL:
+        return user
+        
+    config = get_user_config(user_id)
+    if not config or not config.get("is_adm", False):
         raise HTTPException(status_code=403, detail="Acesso restrito a mentores.")
+    return user
+
+@router.get("/mentees")
+async def list_mentees(user = Depends(verify_mentor)):
+    return get_shared_mentees()
+
+@router.get("/mentees/{mentee_id}/trades")
+async def list_mentee_trades(
+    mentee_id: str, 
+    start_date: str = None, 
+    end_date: str = None,
+    user = Depends(verify_mentor)
+):
+    # Certificar que o aluno ainda compartilha (double check)
+    config = get_user_config(mentee_id)
+    if not config or not config.get("share_with_mentors", False):
+         raise HTTPException(status_code=403, detail="Este aluno não compartilha mais o histórico.")
     
-    mentees_ref = db.collection("users_config").where(filter=FieldFilter("share_with_mentors", "==", True)).stream()
-    mentees = []
-    for doc in mentees_ref:
-        m = doc.to_dict()
-        mentees.append({
-            "id": doc.id,
-            "nome": m.get("nome", "Trader"),
-            "email": m.get("email")
-        })
-    return mentees
+    return get_mentee_trades(mentee_id, start_date, end_date)
+
+@router.get("/mentees/{mentee_id}/summary")
+async def list_mentee_summary(
+    mentee_id: str, 
+    start_date: str = None, 
+    end_date: str = None,
+    user = Depends(verify_mentor)
+):
+    # Certificar que o aluno ainda compartilha
+    config = get_user_config(mentee_id)
+    if not config or not config.get("share_with_mentors", False):
+         raise HTTPException(status_code=403, detail="Este aluno não compartilha mais o histórico.")
+    
+    return get_mentee_summary(mentee_id, start_date, end_date)
 
 @router.get("/credits")
 async def get_my_credits(user = Depends(get_current_user)):
@@ -33,34 +69,14 @@ async def get_my_credits(user = Depends(get_current_user)):
 @router.get("/history")
 async def get_chat_history(user = Depends(get_current_user)):
     user_id = user.get("uid")
-    from app.services.firebase_service import db
-    from google.cloud.firestore_v1.base_query import FieldFilter
-    
-    docs = db.collection("mentor_chat_history")\
-             .where(filter=FieldFilter("user_id", "==", user_id))\
-             .order_by("timestamp")\
-             .stream()
-    
-    history = []
-    for doc in docs:
-        history.append(doc.to_dict())
-    return history
+    from app.services.firebase_service import buscar_historico_mentor_firebase
+    return buscar_historico_mentor_firebase(user_id)
 
 @router.delete("/history")
 async def clear_chat_history(user = Depends(get_current_user)):
     user_id = user.get("uid")
-    from app.services.firebase_service import db
-    from google.cloud.firestore_v1.base_query import FieldFilter
-    
-    docs = db.collection("mentor_chat_history")\
-             .where(filter=FieldFilter("user_id", "==", user_id))\
-             .stream()
-    
-    batch = db.batch()
-    for doc in docs:
-        batch.delete(doc.reference)
-    batch.commit()
-    
+    from app.services.firebase_service import deletar_historico_mentor_firebase
+    deletar_historico_mentor_firebase(user_id)
     return {"success": True, "message": "Histórico limpo."}
 
 @router.post("/chat/stream")
@@ -83,8 +99,6 @@ async def chat_with_mentor_stream(req: ChatRequest, user = Depends(get_current_u
 async def chat_with_mentor(req: ChatRequest, user = Depends(get_current_user)):
     user_id = user.get("uid")
     
-    # Simulação de resposta não-stream para o modelo antigo se necessário
-    # mas o foco agora é a stream.
     from app.services.rag_service import get_mentor_chat_response
     result = get_mentor_chat_response(req.message, req.trade_id or "", user_id)
     

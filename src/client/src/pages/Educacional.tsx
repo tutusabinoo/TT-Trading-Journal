@@ -88,7 +88,7 @@ const Educacional = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10 animate-in fade-in duration-500">
+    <div className="max-w-7xl mx-auto px-6 pt-10 pb-12 animate-in fade-in duration-500">
       <div className="flex items-center gap-4 mb-12">
         <div className="p-3 bg-emerald-500/10 rounded-2xl">
           <BookOpen className="w-8 h-8 text-emerald-400" />

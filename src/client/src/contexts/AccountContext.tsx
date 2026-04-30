@@ -7,6 +7,7 @@ interface Account {
   nome: string;
   tamanho_banca_usd: number;
   risco_pct: number;
+  print_obrigatorio: string;
 }
 
 interface AccountContextType {

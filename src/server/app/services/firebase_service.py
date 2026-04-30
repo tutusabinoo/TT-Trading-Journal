@@ -195,13 +195,160 @@ def consume_credits(user_id, quantidade=1):
     doc_ref = db.collection("users_config").document(user_id)
     doc_ref.set({"credits": firestore.Increment(-quantidade)}, merge=True)
 
-def salvar_mensagem_mentor_firebase(user_id, role, content):
+def salvar_mensagem_mentor_firebase(user_id, role, content, has_image=False):
     """Salva uma mensagem do chat do Mentor IA para o usuário."""
     from datetime import datetime, timezone
     dados = {
         "user_id": user_id,
         "role": role,
         "content": content,
+        "has_image": has_image,
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
     db.collection("mentor_chat_history").add(dados)
+
+def conceder_acesso_mentor(email: str):
+    """Define um usuário existente como administrador (Mentor) usando Admin SDK."""
+    try:
+        user_record = admin_auth.get_user_by_email(email)
+        db.collection("users_config").document(user_record.uid).set({
+            "is_adm": True,
+            "email": email
+        }, merge=True)
+        return True, "Acesso de Mentor concedido com sucesso."
+    except Exception as e:
+        return False, str(e)
+
+def remover_acesso_mentor(email: str):
+    """Remove a flag de administrador de um usuário no Firestore."""
+    try:
+        user_record = admin_auth.get_user_by_email(email)
+        db.collection("users_config").document(user_record.uid).set({
+            "is_adm": False
+        }, merge=True)
+        return True, f"Acesso revogado de {email}."
+    except Exception as e:
+        return False, str(e)
+
+def buscar_mentores() -> list:
+    """Busca usuários que possuem a tag is_adm: True."""
+    query = db.collection("users_config").where(filter=FieldFilter("is_adm", "==", True)).stream()
+    mentores = []
+    for doc in query:
+        dados = doc.to_dict()
+        if "email" in dados:
+            mentores.append({
+                "email": dados.get("email"),
+                "nome": dados.get("nome", "")
+            })
+    return mentores
+
+def get_shared_mentees() -> list:
+    """Retorna todos os usuários que aceitam compartilhar trades."""
+    query = db.collection("users_config").where(filter=FieldFilter("share_with_mentors", "==", True)).stream()
+    alunos = []
+    for doc in query:
+        dados = doc.to_dict()
+        if "email" in dados:
+            alunos.append({
+                "user_id": doc.id, 
+                "email": dados["email"],
+                "nome": dados.get("nome", "")
+            })
+    return alunos
+
+def get_mentee_trades(mentee_id: str, start_date: str = None, end_date: str = None) -> list:
+    """Busca e consolida trades de TODAS as contas do aluno, com suporte a filtro de data."""
+    # 1. Mapear Riscos
+    accounts_ref = db.collection("users").document(mentee_id).collection("accounts").stream()
+    risk_map = {}
+    
+    all_accounts = []
+    for doc in accounts_ref:
+        a_dict = doc.to_dict()
+        a_dict["id"] = doc.id
+        all_accounts.append(a_dict)
+        
+    if not all_accounts:
+        all_accounts = get_sub_accounts(mentee_id)
+
+    for acc in all_accounts:
+        banca = float(acc.get("tamanho_banca_usd", 0) or acc.get("banca", 0))
+        risco_pct = float(acc.get("risco_pct", 0) or acc.get("risco", 1.0))
+        valor_risco = (banca * risco_pct) / 100.0
+        if valor_risco == 0:
+            valor_risco = float(acc.get("valor_risco_usd", 0))
+        if valor_risco < 5:
+            valor_risco = 10.0
+        risk_map[acc["id"]] = valor_risco
+
+    # 2. Buscar TODOS os trades do aluno (Filtro de Data Opcional)
+    query = db.collection("users").document(mentee_id).collection("trades")
+    
+    # Nota: Filtros de data no Firestore exigem indexação se combinados com order_by.
+    # Por segurança e flexibilidade, aplicamos o filtro de data no processamento se necessário,
+    # ou usamos query.where se confiarmos na indexação.
+    if start_date:
+        query = query.where(filter=FieldFilter("data", ">=", start_date))
+    if end_date:
+        query = query.where(filter=FieldFilter("data", "<=", end_date))
+        
+    trades_ref = query.order_by("data", direction=firestore.Query.DESCENDING).stream()
+    
+    trades_list = []
+    for doc in trades_ref:
+        t_dict = doc.to_dict()
+        conta_id = t_dict.get("conta_id")
+        valor_risco = risk_map.get(conta_id, 10.0)
+        
+        pnl_bruto = float(t_dict.get("pnl_bruto", t_dict.get("lucro_bruto", 0)))
+        taxas = float(t_dict.get("taxas_fees", t_dict.get("taxas", 0)))
+        
+        calc_r = (pnl_bruto - taxas) / valor_risco
+        if calc_r > 20.0: calc_r = 20.0
+        elif calc_r < -5.0: calc_r = -5.0
+        
+        t_dict["pnl_r"] = calc_r
+        t_dict["resultado_r"] = calc_r
+        
+        financial_fields = [
+            "lucro_bruto", "taxas", "lucro_liquido", "tamanho_conta", 
+            "risco_valor", "valor_final", "pnl_usd", "valor_risco_usd",
+            "pnl_bruto", "taxas_fees", "resultado_financeiro"
+        ]
+        filtered_dict = {k: v for k, v in t_dict.items() if k not in financial_fields}
+        filtered_dict["id"] = doc.id
+        trades_list.append(filtered_dict)
+        
+    return trades_list
+
+def get_mentee_summary(mentee_id: str, start_date: str = None, end_date: str = None) -> dict:
+    """Calcula estatísticas agregadas consolidadas de um mentorado com filtro de data."""
+    import pandas as pd
+    from app.core.calculator import (
+        calculate_win_rate, calculate_profit_factor, 
+        calculate_expectancy, calculate_liquid_assertiveness,
+        calculate_meta_progression
+    )
+    
+    trades = get_mentee_trades(mentee_id, start_date, end_date)
+    if not trades:
+        return {
+            "win_rate": 0, "profit_factor": 0, "expectancy": 0,
+            "total_r": 0, "total_trades": 0, "liquid_win_rate": 0
+        }
+    
+    df = pd.DataFrame(trades)
+    
+    return {
+        "win_rate": calculate_win_rate(df) or 0,
+        "profit_factor": calculate_profit_factor(df) or 0,
+        "expectancy": calculate_expectancy(df) or 0,
+        "total_r": df["resultado_r"].sum() if "resultado_r" in df.columns else 0,
+        "liquid_win_rate": calculate_liquid_assertiveness(df) or 0,
+        "meta_2_0": calculate_meta_progression(df),
+        "total_trades": len(trades)
+    }
+
+def compute_valor_risco_usd(tamanho_banca_usd: float, risco_pct: float) -> float:
+    return tamanho_banca_usd * (risco_pct / 100.0)

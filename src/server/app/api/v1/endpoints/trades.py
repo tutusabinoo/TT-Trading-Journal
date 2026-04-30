@@ -29,6 +29,11 @@ class TradeCreate(BaseModel):
     tipo: Optional[str] = None
     session: Optional[str] = None
     checklist_score: Optional[int] = None
+    pnl_bruto: Optional[float] = None
+    taxas_fees: Optional[float] = None
+    status_be: Optional[str] = None
+    importado_csv: Optional[int] = 0
+    acao: Optional[str] = None
 
 class TradeUpdate(BaseModel):
     ativo: Optional[str] = None
@@ -50,6 +55,11 @@ class TradeUpdate(BaseModel):
     tipo: Optional[str] = None
     session: Optional[str] = None
     checklist_score: Optional[int] = None
+    pnl_bruto: Optional[float] = None
+    taxas_fees: Optional[float] = None
+    status_be: Optional[str] = None
+    importado_csv: Optional[int] = None
+    acao: Optional[str] = None
 
 @router.post("/")
 async def create_trade(trade: TradeCreate, user = Depends(get_current_user)):

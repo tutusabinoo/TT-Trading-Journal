@@ -25,9 +25,31 @@
 }
 
 @layer base {
+  * {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+  }
+  
   body {
     @apply bg-[var(--terminal-bg)] text-[var(--terminal-text)] antialiased selection:bg-blue-500/30 selection:text-blue-400;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  /* Universal Scrollbar Minimalista */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #0e1117;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #2d3748;
+    border-radius: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #4a5568;
   }
 }
 

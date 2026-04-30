@@ -169,7 +169,7 @@ const MentorPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-80px)] bg-slate-950 text-slate-300 font-sans overflow-hidden">
+    <div className="flex flex-col h-screen bg-slate-950 text-slate-300 font-sans overflow-hidden">
       {/* 1. HEADER (IA Mentor + Descrição + Créditos) */}
       <div className="flex-none flex items-center justify-between px-8 py-4 border-b border-slate-800 bg-slate-900 shadow-xl">
         <div className="flex flex-col">

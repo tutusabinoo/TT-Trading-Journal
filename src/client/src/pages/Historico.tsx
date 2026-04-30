@@ -167,7 +167,7 @@ const Historico = () => {
   };
 
   return (
-    <div className="max-w-[1600px] mx-auto px-6 py-10 animate-in fade-in duration-500">
+    <div className="max-w-[1600px] mx-auto px-6 pt-10 pb-12 animate-in fade-in duration-500">
       {/* Header & Controls */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-8 mb-10">
         <div className="flex items-center gap-4">

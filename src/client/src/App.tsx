@@ -21,6 +21,7 @@ const Educacional = lazy(() => import('./pages/Educacional'));
 
 const MentorPage = lazy(() => import('./pages/MentorPage'));
 const MentoriaPage = lazy(() => import('./pages/MentoriaPage'));
+const BibliotecaPage = lazy(() => import('./pages/BibliotecaPage'));
 
 
 const HodlerDashboard = lazy(() => import('./pages/HodlerDashboard'));
@@ -36,7 +37,6 @@ const Layout = () => (
   <div className="min-h-screen bg-[#0e1117] flex">
     <Sidebar />
     <div className="flex-1 ml-64 flex flex-col min-w-0">
-      <Navbar />
       <main className="flex-1 pb-12">
         <Outlet />
       </main>
@@ -46,7 +46,6 @@ const Layout = () => (
 
 const PublicLayout = () => (
   <div className="min-h-screen bg-[#0e1117] flex flex-col">
-    <Navbar />
     <main className="flex-1">
       <Outlet />
     </main>
@@ -54,7 +53,7 @@ const PublicLayout = () => (
 );
 
 const AppRoutes = () => {
-  const { user } = useAuth();
+  const { user, isMentor } = useAuth();
   
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#0e1117] flex items-center justify-center text-emerald-400 font-bold tracking-widest animate-pulse uppercase italic">Sincronizando Terminal...</div>}>
@@ -78,9 +77,9 @@ const AppRoutes = () => {
           <Route 
             path="/mentoria" 
             element={
-              user?.email === 'arthursabino08@gmail.com' 
+              isMentor 
                 ? <MentoriaPage /> 
-                : <div className="p-20 text-center text-rose-500 font-bold uppercase italic tracking-widest">Acesso Negado: Apenas para Administradores.</div>
+                : <div className="p-20 text-center text-rose-500 font-bold uppercase italic tracking-widest">Acesso Negado: Apenas para Mentores.</div>
             } 
           />
 
@@ -90,7 +89,7 @@ const AppRoutes = () => {
           <Route path="/hodler-launch" element={<HodlerLaunch />} />
 
           {/* PLACEHOLDERS */}
-          <Route path="/biblioteca" element={<div className="p-20 text-center font-bold text-gray-700 uppercase italic tracking-widest">Biblioteca Técnica em Desenvolvimento...</div>} />
+          <Route path="/biblioteca" element={<BibliotecaPage />} />
           <Route path="/calendario" element={<div className="p-20 text-center font-bold text-gray-700 uppercase italic tracking-widest">Sincronizando Calendário Macro...</div>} />
           <Route path="/settings" element={<SettingsPage />} />
 

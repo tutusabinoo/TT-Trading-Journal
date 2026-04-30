@@ -1,369 +1,342 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../hooks/useAuth';
 import { useAccounts } from '../contexts/AccountContext';
-import { 
-  PlusCircle, 
-  Upload as UploadIcon, 
-  FileText, 
-  Check, 
-  AlertTriangle,
-  Loader2,
-  TrendingUp,
+import {
+  PlusCircle,
   Target,
-  PenTool,
-  DollarSign
+  BrainCircuit,
+  Activity,
+  AlertTriangle,
+  Check,
+  Loader2,
+  CalendarDays
 } from 'lucide-react';
 
+const MOTIVOS_STOP = ["", "Stop de jogo", "Erro técnico/de leitura", "Erro de disciplina"];
+const ERROS_COMUNS = [
+  "",
+  "Sufocar o Trade (BE cedo demais)",
+  "Alvo Encurtado (Sair antes do 3:1)",
+  "Ignorar Contexto Macro (Contra HTF)",
+  "FOMO (Forçar setup pelo RR alto)",
+  "Antecipar Sweep (Entrar sem liquidez limpa)",
+  "Operar no Ruído (Feriado/Fim de Semana)",
+  "Overtrading (Não respeitar limite de stops)",
+  "Revenge Trading (Vingança)",
+  "Gatilho Inexistente (Entrar sem CHoCH em LTF)",
+  "Falta de Confluência (Setup Incompleto)",
+  "Risco Excessivo (Lote fora do plano)"
+];
+const SESSIONS = ["Ásia", "Europa", "Nova York (NY)"];
+const SENTIMENTOS = ["Normal", "Ganância", "Vingança", "Medo", "Hesitação", "Excesso de Confiança"];
+
 const LancarTrade = () => {
-  const { user } = useAuth();
-  const { accounts, activeAccountId, setActiveAccountId } = useAccounts();
+  const { token } = useAuth();
+  const { accounts, activeAccountId } = useAccounts();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [pnlUsd, setPnlUsd] = useState<number>(0);
-  const [riskUsd, setRiskUsd] = useState<number>(0);
+  // Auto-hide success message after 5 seconds
+  useEffect(() => {
+    if (success) {
+      const timer = setTimeout(() => {
+        setSuccess(null);
+      }, 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [success]);
 
-  // Manual Form State
+  const activeAccount = accounts.find(a => a.id === activeAccountId);
+  const baseRiskUsd = activeAccount ? (Number(activeAccount.tamanho_banca_usd || 0) * Number(activeAccount.risco_pct || 0)) / 100 : 0;
+
   const [formData, setFormData] = useState({
     ativo: "",
-    direcao: "LONG",
-    setup: "SMT",
-    data: new Date().toISOString().slice(0, 16), // datetime-local format
+    tipo: "Long",
+    setup: "",
+    pnl_bruto: "",
+    taxas_fees: "0",
+    data: new Date().toISOString().slice(0, 10),
+    motivo_stop: "",
     erro_comum: "",
+    session: "",
+    mfe: "",
+    mae: "",
+    sentimento: "Normal",
+    checklist_score: "8",
     licao_do_dia: "",
-    session: "Ásia",
-    checklist_score: 8,
-    conta_id: activeAccountId || ""
+    imagem_url: ""
   });
 
-  // Sync conta_id with activeAccountId
-  useEffect(() => {
-    if (activeAccountId) {
-      setFormData(prev => ({ ...prev, conta_id: activeAccountId }));
-      const activeAcc = accounts.find(a => a.id === activeAccountId);
-      if (activeAcc) {
-        const calculatedRisk = (Number(activeAcc.tamanho_banca_usd || 0) * Number(activeAcc.risco_pct || 0)) / 100;
-        setRiskUsd(calculatedRisk);
-      }
-    }
-  }, [activeAccountId, accounts]);
-
-  // CSV State
-  const [file, setFile] = useState<File | null>(null);
-
-  const handleManualSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    setLoading(true);
-    setError(null);
-    setSuccess(null);
-
-    try {
-      const token = await user.getIdToken();
-      
-      // Calculate RR
-      const rr = riskUsd > 0 ? pnlUsd / riskUsd : 0;
-
-      const payload = {
-        ...formData,
-        resultado_r: rr,
-        pnl_usd: pnlUsd,
-        valor_risco_r: riskUsd,
-        data: formData.data // FastAPI expects datetime format
-      };
-
-      await axios.post('http://localhost:8000/api/v1/trades/', payload, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setSuccess("Trade lançado com sucesso no terminal!");
-      setFormData({
-        ativo: "",
-        direcao: "LONG",
-        setup: "SMT",
-        data: new Date().toISOString().slice(0, 16),
-        erro_comum: "",
-        licao_do_dia: "",
-        session: "Ásia",
-        checklist_score: 8,
-        conta_id: activeAccountId || ""
-      });
-      setPnlUsd(0);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Erro ao conectar com o terminal.");
-    } finally {
-      setLoading(false);
-    }
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleImportSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !file) return;
-    setLoading(true);
     setError(null);
     setSuccess(null);
 
-    const data = new FormData();
-    data.append('file', file);
-    if (activeAccountId) data.append('sub_account_id', activeAccountId);
+    if (!activeAccountId) {
+      setError("Nenhuma conta ativa selecionada.");
+      return;
+    }
+
+    if (!formData.ativo) {
+      setError("O campo Ativo é obrigatório.");
+      return;
+    }
+
+    if (!formData.pnl_bruto && formData.pnl_bruto !== "0") {
+      setError("PnL Bruto é obrigatório.");
+      return;
+    }
+
+    setLoading(true);
 
     try {
-      const token = await user.getIdToken();
-      const res = await axios.post('http://localhost:8000/api/v1/trades/import', data, {
-        headers: { 
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'multipart/form-data'
-        }
+      const pnlBruto = parseFloat(formData.pnl_bruto || "0");
+      const taxas = parseFloat(formData.taxas_fees || "0");
+      const resultado_financeiro_liquido = pnlBruto - taxas;
+
+      let resultado_r_calc = 0;
+      if (baseRiskUsd > 0) {
+        resultado_r_calc = resultado_financeiro_liquido / baseRiskUsd;
+      }
+
+      let status_be = null;
+      if (resultado_r_calc >= -0.2 && resultado_r_calc <= 0.2) {
+        status_be = "BE";
+      }
+
+      const maeValue = formData.mae ? parseFloat(formData.mae) : null;
+      const finalMae = (pnlBruto > 0 && maeValue !== null && maeValue > 0) ? maeValue : null;
+
+      const mfeValue = formData.mfe ? parseFloat(formData.mfe) : null;
+
+      const payload = {
+        conta_id: activeAccountId,
+        data: formData.data,
+        ativo: formData.ativo.toUpperCase(),
+        tipo: formData.tipo,
+        direcao: formData.tipo, // manter fallback
+        setup: formData.setup || null,
+        resultado_r: parseFloat(resultado_r_calc.toFixed(2)),
+        status_be: status_be,
+        motivo_stop: formData.motivo_stop.trim() || null,
+        erro_comum: formData.erro_comum.trim() || null,
+        licao_do_dia: formData.licao_do_dia.trim() || null,
+        imagem_url: formData.imagem_url.trim() || null,
+        importado_csv: 0,
+        pnl_bruto: pnlBruto,
+        taxas_fees: taxas,
+        resultado_financeiro: resultado_financeiro_liquido,
+        pnl_usd: resultado_financeiro_liquido, // fallback legado
+        mfe: mfeValue,
+        mae: finalMae,
+        session: formData.session,
+        sentimento: formData.sentimento,
+        checklist_score: parseInt(formData.checklist_score, 10)
+      };
+
+      const response = await axios.post('/api/v1/trades/', payload, {
+        headers: { Authorization: `Bearer ${token}` }
       });
-      setSuccess(res.data.message);
-      setFile(null);
+
+      if (response.data.status === 'success') {
+        setSuccess(`Trade de ${formData.ativo} registrado com sucesso! R: ${resultado_r_calc.toFixed(2)}`);
+
+        // Reset state but keep dates and some sensible defaults
+        setFormData(prev => ({
+          ...prev,
+          ativo: "",
+          pnl_bruto: "",
+          taxas_fees: "0",
+          licao_do_dia: "",
+          imagem_url: "",
+          mfe: "",
+          mae: "",
+          motivo_stop: "",
+          erro_comum: ""
+        }));
+      }
     } catch (err: any) {
-      setError(err.response?.data?.detail || "Erro ao importar arquivo.");
+      console.error(err);
+      setError(err.response?.data?.detail || "Erro ao salvar o trade. Verifique os dados.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10 animate-in fade-in duration-500">
-      <div className="flex items-center gap-4 mb-10">
-        <div className="p-3 bg-[#60B4FF]/10 rounded-2xl border border-[#60B4FF]/20">
-          <PlusCircle className="w-8 h-8 text-[#60B4FF]" />
-        </div>
+    <div className="px-8 pt-10 max-w-7xl mx-auto min-h-screen pb-24">
+      <div className="flex justify-between items-end mb-8">
         <div>
-          <h1 className="text-4xl font-black text-white italic tracking-tighter uppercase leading-none">Lançamento Operacional</h1>
-          <p className="text-slate-500 font-medium mt-1">Registre suas operações manualmente ou importe dados da Exchange.</p>
+          <h1 className="text-3xl font-bold text-white flex items-center gap-3 italic uppercase tracking-tighter">
+            <PlusCircle className="text-emerald-500 w-8 h-8" />
+            Lançar Trade
+          </h1>
+          <p className="text-slate-400 mt-2">
+            Registro manual sincronizado com as configurações de risco de ${baseRiskUsd.toFixed(2)} por 1R.
+          </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Manual Form */}
-        <div className="lg:col-span-2 space-y-8">
-          <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 relative overflow-hidden group">
-            <h3 className="text-xl font-bold text-white mb-8 uppercase tracking-wider flex items-center gap-2">
-              <PenTool className="w-5 h-5 text-[#60B4FF]" /> 
-              Input Financeiro
-            </h3>
+      {error && (
+        <div className="mb-6 bg-red-900/20 border border-red-500/50 text-red-400 p-4 rounded-xl flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5" />
+          <span className="font-medium">{error}</span>
+        </div>
+      )}
 
-            <form onSubmit={handleManualSubmit} className="space-y-6">
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                 <div className="space-y-2">
-                   <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Subconta</label>
-                   <select 
-                     value={formData.conta_id}
-                     onChange={(e) => {
-                       setFormData({...formData, conta_id: e.target.value});
-                       setActiveAccountId(e.target.value);
-                     }}
-                     className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:border-[#60B4FF]/40 outline-none transition-all cursor-pointer font-bold"
-                   >
-                     {accounts.map(acc => (
-                       <option key={acc.id} value={acc.id}>{acc.nome}</option>
-                     ))}
-                   </select>
-                 </div>
-                 <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Ativo / Par</label>
-                    <input 
-                      type="text" 
-                      placeholder="Ex: BTC/USDT"
-                      required
-                      value={formData.ativo}
-                      onChange={(e) => setFormData({...formData, ativo: e.target.value})}
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:border-[#60B4FF]/40 outline-none transition-all font-bold"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Sessão Operacional</label>
-                    <select 
-                      value={formData.session}
-                      onChange={(e) => setFormData({...formData, session: e.target.value})}
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:border-[#60B4FF]/40 outline-none transition-all cursor-pointer font-bold appearance-none"
-                    >
-                      <option value="Ásia">Ásia</option>
-                      <option value="Londres">Londres</option>
-                      <option value="Nova York">Nova York</option>
-                    </select>
-                  </div>
-               </div>
+      {success && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 min-w-[320px] bg-emerald-500 text-black px-6 py-4 rounded-2xl shadow-2xl shadow-emerald-500/40 flex items-center gap-4 animate-in slide-in-from-top-8 duration-500">
+          <div className="bg-black/20 p-2 rounded-xl">
+            <Check className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="font-black uppercase italic tracking-tighter text-sm">Operação Registrada</p>
+            <p className="text-[11px] font-bold opacity-80 leading-none mt-1">{success}</p>
+          </div>
+        </div>
+      )}
 
-               <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Direção</label>
-                    <select 
-                      value={formData.direcao}
-                      onChange={(e) => setFormData({...formData, direcao: e.target.value})}
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:border-[#60B4FF]/40 outline-none transition-all cursor-pointer font-bold appearance-none"
-                    >
-                      <option value="LONG">LONG</option>
-                      <option value="SHORT">SHORT</option>
-                    </select>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Lucro/Prejuízo ($)</label>
-                    <div className="relative">
-                      <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                      <input 
-                        type="number" 
-                        step="0.01"
-                        required
-                        value={pnlUsd}
-                        onChange={(e) => setPnlUsd(Number(e.target.value))}
-                        className={`w-full bg-white/5 border rounded-2xl pl-10 pr-6 py-4 text-white focus:border-[#60B4FF]/40 outline-none transition-all font-black ${
-                          pnlUsd > 0 ? 'border-[#60B4FF]/20' : pnlUsd < 0 ? 'border-slate-500/20' : 'border-white/10'
-                        }`}
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Valor do R ($)</label>
-                    <input 
-                      type="number" 
-                      step="0.01"
-                      required
-                      value={riskUsd}
-                      onChange={(e) => setRiskUsd(Number(e.target.value))}
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:border-[#60B4FF]/40 outline-none transition-all font-black"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Data/Hora</label>
-                    <input 
-                      type="datetime-local" 
-                      required
-                      value={formData.data}
-                      onChange={(e) => setFormData({...formData, data: e.target.value})}
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:border-[#60B4FF]/40 outline-none transition-all text-xs font-bold"
-                    />
-                  </div>
-               </div>
+      <form onSubmit={handleSubmit} className="space-y-6">
 
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                 <div className="space-y-2">
-                   <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Setup Utilizado</label>
-                   <input 
-                     type="text" 
-                     placeholder="Ex: SMT Divergence"
-                     value={formData.setup}
-                     onChange={(e) => setFormData({...formData, setup: e.target.value})}
-                     className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:border-[#60B4FF]/40 outline-none transition-all font-bold"
-                   />
-                 </div>
-                 <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Resultado Calculado</label>
-                    <div className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 flex items-center justify-between">
-                       <span className="text-slate-500 text-xs font-bold uppercase tracking-widest">Relação R</span>
-                       <span className={`text-2xl font-black italic tracking-tighter ${pnlUsd >= 0 ? 'text-[#60B4FF]' : 'text-slate-400'}`}>
-                          {riskUsd > 0 ? (pnlUsd / riskUsd).toFixed(2) : '0.00'}R
-                       </span>
-                    </div>
-                 </div>
-               </div>
+        {/* --- LINHA 1, 2 e 3 (Grid de 3 Colunas) --- */}
+        <div className="bg-[#13171f] border border-white/5 rounded-2xl p-6">
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Feedback / Erro Comum</label>
-                    <input 
-                      type="text" 
-                      placeholder="O que deu errado neste trade?"
-                      value={formData.erro_comum}
-                      onChange={(e) => setFormData({...formData, erro_comum: e.target.value})}
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:border-[#60B4FF]/40 outline-none transition-all"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Checklist Score (1-8)</label>
-                    <input 
-                      type="number" 
-                      min="1"
-                      max="8"
-                      value={formData.checklist_score}
-                      onChange={(e) => setFormData({...formData, checklist_score: parseInt(e.target.value)})}
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:border-[#60B4FF]/40 outline-none transition-all font-black"
-                    />
-                  </div>
-                </div>
+          {/* Linha 1 */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Ativo *</label>
+              <input required name="ativo" value={formData.ativo} onChange={handleChange} placeholder="Ex: EURUSD, BTC" className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Tipo</label>
+              <select name="tipo" value={formData.tipo} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none">
+                <option value="Long">Long</option>
+                <option value="Short">Short</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Setup</label>
+              <input type="text" name="setup" value={formData.setup} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none" placeholder="Ex: SMT, FVG, Breakout" />
+            </div>
+          </div>
 
-               <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Lição do Dia</label>
-                  <textarea 
-                    placeholder="Anote o principal aprendizado..."
-                    value={formData.licao_do_dia}
-                    onChange={(e) => setFormData({...formData, licao_do_dia: e.target.value})}
-                    className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:border-[#60B4FF]/40 outline-none transition-all h-32 resize-none"
-                  />
-               </div>
+          {/* Linha 2 */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">PnL Bruto ($) *</label>
+              <input required type="number" step="any" name="pnl_bruto" value={formData.pnl_bruto} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white font-bold focus:ring-1 focus:ring-emerald-500 outline-none" placeholder="0.00" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Taxas / Fees ($)</label>
+              <input type="number" step="any" min="0" name="taxas_fees" value={formData.taxas_fees} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-slate-400 focus:ring-1 focus:ring-emerald-500 outline-none" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Data</label>
+              <input type="date" name="data" value={formData.data} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none" />
+            </div>
+          </div>
 
-               <button 
-                 type="submit" 
-                 disabled={loading}
-                 className="w-full bg-[#60B4FF] text-slate-900 font-black px-8 py-5 rounded-3xl flex items-center justify-center gap-3 shadow-lg shadow-[#60B4FF]/20 active:scale-95 transition-all text-xl tracking-tighter italic uppercase"
-               >
-                 {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : <TrendingUp className="w-6 h-6" />}
-                 Efetivar Registro no Terminal
-               </button>
-            </form>
+          {/* Linha 3 */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Motivo do Stop</label>
+              <select name="motivo_stop" value={formData.motivo_stop} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none">
+                {MOTIVOS_STOP.map(m => <option key={m} value={m}>{m || 'Selecione...'}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Erro Comum</label>
+              <select name="erro_comum" value={formData.erro_comum} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none">
+                {ERROS_COMUNS.map(e => <option key={e} value={e}>{e || 'Selecione...'}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2" title="Ásia: 20:00 - 04:00 (BRT) | Europa: 04:00 - 10:00 (BRT) | NY: 10:00 - 18:00 (BRT)">
+                Sessão <span className="text-[10px] text-gray-500 lowercase font-normal">(Passe o mouse)</span>
+              </label>
+              <select name="session" value={formData.session} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none">
+                {SESSIONS.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
           </div>
         </div>
 
-        {/* Sidebar Actions */}
-        <div className="space-y-8">
-           {/* CSV Import */}
-           <div className="bg-[#0e1117] border border-white/5 rounded-3xl p-8 relative overflow-hidden group">
-              <h3 className="text-xl font-bold text-white mb-6 uppercase tracking-wider flex items-center gap-2">
-                <UploadIcon className="w-5 h-5 text-[#60B4FF]" /> 
-                Importar CSV
-              </h3>
-              
-              <div className="mb-6">
-                <label className="group block w-full aspect-square bg-white/5 border-2 border-dashed border-white/10 rounded-3xl cursor-pointer hover:border-[#60B4FF]/50 hover:bg-[#60B4FF]/5 transition-all relative overflow-hidden">
-                   <input 
-                     type="file" 
-                     accept=".csv"
-                     onChange={(e) => setFile(e.target.files?.[0] || null)}
-                     className="hidden" 
-                   />
-                   <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-                      <div className="w-16 h-16 bg-white/5 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                         <FileText className="w-8 h-8 text-slate-500 group-hover:text-[#60B4FF]" />
-                      </div>
-                      <span className="text-sm font-bold text-slate-400 group-hover:text-white">
-                         {file ? file.name : "Clique para selecionar ou arraste o CSV"}
-                      </span>
-                      <span className="text-[10px] text-slate-600 mt-2 uppercase tracking-widest font-black italic">Formato Exchange (JSON/CSV)</span>
-                   </div>
-                </label>
-              </div>
-
-              <button 
-                onClick={handleImportSubmit}
-                disabled={loading || !file}
-                className={`w-full py-4 rounded-2xl flex items-center justify-center gap-3 font-bold transition-all ${
-                  !file ? 'bg-white/5 text-slate-600 cursor-not-allowed' : 'bg-[#60B4FF]/20 text-[#60B4FF] border border-[#60B4FF]/20 hover:bg-[#60B4FF]/30'
-                }`}
-              >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Target className="w-4 h-4" />}
-                Sincronizar Arquivo
-              </button>
-           </div>
-
-           {/* Status Messages */}
-           {(success || error) && (
-              <div className={`p-6 rounded-3xl border animate-in slide-in-from-right duration-500 ${
-                success ? 'bg-emerald-400/10 border-emerald-400/20 text-emerald-400' : 'bg-rose-400/10 border-rose-400/20 text-rose-400'
-              }`}>
-                 <div className="flex items-start gap-4">
-                    {success ? <Check className="w-6 h-6 shrink-0" /> : <AlertTriangle className="w-6 h-6 shrink-0" />}
-                    <div>
-                       <h4 className="font-bold uppercase tracking-widest text-sm mb-1">{success ? "Sucesso!" : "Erro na Operação"}</h4>
-                       <p className="text-xs font-medium opacity-80 leading-relaxed">{success || error}</p>
-                    </div>
-                 </div>
-              </div>
-           )}
+        {/* --- MÉTRICAS DE PREÇO (MFE/MAE) --- */}
+        <div className="bg-[#13171f] border border-white/5 rounded-2xl p-6">
+          <h2 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
+            <Activity className="text-orange-500 w-5 h-5" /> Métricas de Preço
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2" title="Avanço máximo a favor (em R)">MFE (MÁX. Run-up em RR)</label>
+              <input type="number" step="0.1" name="mfe" value={formData.mfe} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none" placeholder="Ex: 2.5" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2" title="Recuo máximo contra (em R) - Somente para trades vencedores">MAE (Máx. Drawdown contra)</label>
+              <input type="number" step="0.1" name="mae" value={formData.mae} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none" placeholder="Ex: 61.8" />
+              <p className="text-[10px] text-gray-500 mt-1">* Enviado apenas se o PnL Bruto for positivo.</p>
+            </div>
+          </div>
         </div>
-      </div>
+
+        {/* --- PSICOLOGIA --- */}
+        <div className="bg-[#13171f] border border-white/5 rounded-2xl p-6">
+          <h2 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
+            <BrainCircuit className="text-blue-500 w-5 h-5" /> Psicologia e Auditoria
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Sentimento</label>
+              <select name="sentimento" value={formData.sentimento} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none">
+                {SENTIMENTOS.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Checklist Operacional (1-8)</label>
+              <input type="number" min="1" max="8" name="checklist_score" value={formData.checklist_score} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none" />
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Lição / Observação</label>
+              <textarea
+                name="licao_do_dia"
+                value={formData.licao_do_dia}
+                onChange={handleChange}
+                rows={4}
+                className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-blue-500 outline-none resize-none"
+                placeholder="O que aprendeu com esse trade?"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Link da Imagem</label>
+              <input type="url" name="imagem_url" value={formData.imagem_url} onChange={handleChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-emerald-500 outline-none" placeholder="https://..." />
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full bg-gradient-premium text-dark font-black uppercase tracking-widest italic py-4 rounded-xl hover:opacity-90 transition-opacity flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/20 disabled:opacity-50"
+        >
+          {loading ? (
+            <><Loader2 className="w-6 h-6 animate-spin" /> Registrando no TT Terminal...</>
+          ) : (
+            <><Check className="w-6 h-6" />Lançar Trade</>
+          )}
+        </button>
+
+      </form>
     </div>
   );
 };

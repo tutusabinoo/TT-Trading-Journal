@@ -1,18 +1,18 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  Activity, 
-  History, 
-  Bot, 
-  ClipboardCheck, 
-  BookOpen, 
-  Calendar, 
-  Import, 
-  Settings, 
-  Users, 
-  Wallet, 
-  PieChart, 
+import {
+  LayoutDashboard,
+  Activity,
+  History,
+  Bot,
+  ClipboardCheck,
+  BookOpen,
+  Calendar,
+  Import,
+  Settings,
+  Users,
+  Wallet,
+  PieChart,
   PlusSquare,
   LogOut,
   Terminal,
@@ -27,7 +27,7 @@ const ADMIN_EMAIL = 'arthursabino08@gmail.com';
 
 const Sidebar = () => {
   const location = useLocation();
-  const { user, logout } = useAuth();
+  const { user, logout, isMentor } = useAuth();
   const { workMode, setWorkMode } = useUI();
   const { accounts, activeAccount, activeAccountId, setActiveAccountId, loading } = useAccounts();
 
@@ -45,11 +45,10 @@ const Sidebar = () => {
   const NavLink = ({ to, icon: Icon, children }: { to: string, icon: any, children: React.ReactNode }) => (
     <Link
       to={to}
-      className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 group ${
-        isActive(to) 
-          ? 'bg-gradient-premium text-dark font-bold shadow-lg shadow-emerald-500/10' 
+      className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 group ${isActive(to)
+          ? 'bg-gradient-premium text-dark font-bold shadow-lg shadow-emerald-500/10'
           : 'text-gray-400 hover:text-emerald-400 hover:bg-white/5'
-      }`}
+        }`}
     >
       <Icon className={`w-4 h-4 ${isActive(to) ? 'text-dark' : 'group-hover:text-emerald-400'}`} />
       <span className="text-sm font-medium">{children}</span>
@@ -65,13 +64,19 @@ const Sidebar = () => {
   return (
     <div className="fixed left-0 top-0 h-full w-64 bg-[#0e1117] border-r border-white/5 z-50 flex flex-col overflow-y-auto">
       {/* Brand Section */}
-      <div className="p-6 flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-gradient-premium flex items-center justify-center shadow-lg shadow-emerald-500/20">
-          <Terminal className="text-dark w-6 h-6" />
-        </div>
-        <div className="flex flex-col">
-          <span className="font-bold text-xl tracking-tighter text-white leading-none italic">TT TERMINAL</span>
-          <span className="text-[10px] text-emerald-500 font-bold tracking-widest uppercase mt-1">Professional</span>
+      <div className="p-6 flex flex-col items-center justify-center text-center">
+        <img
+          src="https://cdn-icons-png.flaticon.com/512/15753/15753726.png"
+          alt="TT Logo"
+          className="w-11 h-11 mb-3 drop-shadow-[0_4px_10px_rgba(0,255,163,0.3)]"
+        />
+        <div className="flex flex-col leading-tight">
+          <span className="font-black text-xl tracking-tighter italic uppercase bg-clip-text text-transparent bg-gradient-to-r from-[#00FFA3] to-[#0075FF] leading-none">
+            TT Trading
+          </span>
+          <span className="font-black text-xl tracking-tighter italic uppercase bg-clip-text text-transparent bg-gradient-to-r from-[#00FFA3] to-[#0075FF] leading-none">
+            Terminal
+          </span>
         </div>
       </div>
 
@@ -79,20 +84,18 @@ const Sidebar = () => {
       {user && (
         <div className="px-4 pt-2">
           <div className="bg-white/5 p-1 rounded-2xl flex gap-1 border border-white/5">
-            <button 
+            <button
               onClick={() => setWorkMode('TRADER')}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-[11px] font-bold transition-all ${
-                workMode === 'TRADER' ? 'bg-gradient-premium text-dark shadow-lg ring-1 ring-white/10' : 'text-gray-500 hover:text-white'
-              }`}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-[11px] font-bold transition-all ${workMode === 'TRADER' ? 'bg-gradient-premium text-dark shadow-lg ring-1 ring-white/10' : 'text-gray-500 hover:text-white'
+                }`}
             >
               <Zap className="w-3 h-3" />
               Trader
             </button>
-            <button 
+            <button
               onClick={() => setWorkMode('HODLER')}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-[11px] font-bold transition-all ${
-                workMode === 'HODLER' ? 'bg-blue-600 text-white shadow-lg ring-1 ring-white/10' : 'text-gray-500 hover:text-white'
-              }`}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-[11px] font-bold transition-all ${workMode === 'HODLER' ? 'bg-blue-600 text-white shadow-lg ring-1 ring-white/10' : 'text-gray-500 hover:text-white'
+                }`}
             >
               <Wallet className="w-3 h-3" />
               Hodler
@@ -105,9 +108,9 @@ const Sidebar = () => {
       <nav className="flex-1 px-2 mt-4 pb-8">
         {!user ? (
           <div className="space-y-1">
-             <NavLink to="/" icon={LayoutDashboard}>Vitrine</NavLink>
-             <NavLink to="/login" icon={ShieldCheck}>Acesso</NavLink>
-             <NavLink to="/contato" icon={Users}>Contato</NavLink>
+            <NavLink to="/" icon={LayoutDashboard}>Vitrine</NavLink>
+            <NavLink to="/login" icon={ShieldCheck}>Acesso</NavLink>
+            <NavLink to="/contato" icon={Users}>Contato</NavLink>
           </div>
         ) : workMode === 'TRADER' ? (
           <>
@@ -117,8 +120,8 @@ const Sidebar = () => {
                 <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest block mb-2 px-1">
                   Conta Ativa
                 </label>
-                <select 
-                  value={activeAccountId || ''} 
+                <select
+                  value={activeAccountId || ''}
                   onChange={(e) => setActiveAccountId(e.target.value)}
                   className="w-full bg-[#1a1d23] text-white text-xs font-bold py-2 px-3 rounded-xl border border-white/10 focus:outline-none focus:ring-1 focus:ring-emerald-500/50 appearance-none cursor-pointer"
                 >
@@ -132,7 +135,7 @@ const Sidebar = () => {
                     ))
                   )}
                 </select>
-                
+
                 {activeAccount && (
                   <div className="mt-3 px-1 flex flex-col gap-1">
                     <div className="flex justify-between items-center text-[10px]">
@@ -161,7 +164,6 @@ const Sidebar = () => {
             <SectionTitle>Educacional</SectionTitle>
             <div className="space-y-1">
               <NavLink to="/mentor" icon={Bot}>Mentor IA</NavLink>
-              <NavLink to="/educacional" icon={ClipboardCheck}>Checklist & Wiki</NavLink>
               <NavLink to="/biblioteca" icon={BookOpen}>Biblioteca</NavLink>
               <NavLink to="/calendario" icon={Calendar}>Calendário Macro</NavLink>
             </div>
@@ -172,9 +174,9 @@ const Sidebar = () => {
               <NavLink to="/settings" icon={Settings}>Configurações</NavLink>
             </div>
 
-            {user.email === ADMIN_EMAIL && (
+            {isMentor && (
               <>
-                <SectionTitle>Mentoria (Admin)</SectionTitle>
+                <SectionTitle>Área do Mentor</SectionTitle>
                 <div className="space-y-1">
                   <NavLink to="/mentoria" icon={Users}>Mentorados</NavLink>
                 </div>
@@ -203,11 +205,11 @@ const Sidebar = () => {
         <div className="p-4 mt-auto border-t border-white/5 space-y-4">
           <div className="flex items-center gap-3 px-2">
             <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center border border-white/10 overflow-hidden">
-               {user.photoURL ? <img src={user.photoURL} alt="p" /> : <Users className="w-4 h-4 text-gray-500" />}
+              {user.photoURL ? <img src={user.photoURL} alt="p" /> : <Users className="w-4 h-4 text-gray-500" />}
             </div>
             <div className="flex flex-col min-w-0">
-               <span className="text-xs font-bold text-white truncate">{user.displayName || 'Trader'}</span>
-               <span className="text-[10px] text-gray-500 truncate">{user.email}</span>
+              <span className="text-xs font-bold text-white truncate">{user.displayName || 'Trader'}</span>
+              <span className="text-[10px] text-gray-500 truncate">{user.email}</span>
             </div>
           </div>
           <button
@@ -217,9 +219,6 @@ const Sidebar = () => {
             <LogOut className="w-4 h-4 group-hover:text-red-400" />
             <span className="text-xs font-bold uppercase tracking-wider">Encerrar Sessão</span>
           </button>
-          <div className="text-center">
-            <span className="text-[10px] text-gray-700 tracking-tighter uppercase font-medium">TT Trading Journal v2.0 © 2026</span>
-          </div>
         </div>
       )}
     </div>
