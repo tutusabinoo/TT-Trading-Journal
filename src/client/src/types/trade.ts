@@ -36,6 +36,7 @@ export interface Trade {
   sentimento?: string;
   checklist_score?: number;
   resultado_usd_calc?: number;
+  resultado_usd?: number;
   mentor_suggestion?: string;
   feedback_date?: string;
 }

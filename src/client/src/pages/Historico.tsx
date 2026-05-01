@@ -276,7 +276,7 @@ const Historico = () => {
                         <span className="text-xs text-slate-300 font-bold italic tracking-wide">{trade.setup || 'N/A'}</span>
                         <div className="flex items-center gap-1 mt-0.5">
                           {[...Array(8)].map((_, i) => (
-                            <div key={i} className={`w-1.5 h-1.5 rounded-full ${i < (trade.checklist_score || 0) ? 'bg-[#60B4FF]' : 'bg-slate-800'}`} />
+                            <div key={i} className={`w-1.5 h-1.5 rounded-full ${i < (trade?.checklist_score ?? 0) ? 'bg-[#60B4FF]' : 'bg-slate-800'}`} />
                           ))}
                         </div>
                       </div>
