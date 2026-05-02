@@ -92,13 +92,7 @@ const Sidebar = ({ isOpen = true, setIsOpen, isCollapsed = false, setIsCollapsed
         </div>
         
         <button 
-          onClick={() => {
-            if (window.innerWidth >= 768 && setIsCollapsed) {
-              setIsCollapsed(!isCollapsed);
-            } else if (setIsOpen) {
-              setIsOpen(!isOpen);
-            }
-          }}
+          onClick={() => setIsCollapsed && setIsCollapsed(!isCollapsed)}
           className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
         >
           <Menu className="w-5 h-5" />

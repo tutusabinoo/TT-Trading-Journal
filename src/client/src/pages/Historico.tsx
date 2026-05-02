@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { useAccounts } from '../contexts/AccountContext';
 import { 
@@ -46,8 +46,7 @@ const Historico = () => {
       if (startDate) params.start_date = startDate;
       if (endDate) params.end_date = endDate;
 
-      const res = await axios.get('http://localhost:8000/api/v1/dashboard/trades', {
-        headers: { Authorization: `Bearer ${token}` },
+      const res = await api.get('/dashboard/trades', {
         params
       });
       
@@ -93,9 +92,7 @@ const Historico = () => {
   const handleDeleteTrade = async (id: string) => {
     if (!window.confirm("Deseja realmente excluir este trade permanentemente?")) return;
     try {
-      await axios.delete(`http://localhost:8000/api/v1/trades/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await api.delete(`/trades/${id}`);
       setTrades(trades.filter(t => t.id !== id));
     } catch (error) {
       console.error("Erro ao excluir trade:", error);
@@ -111,7 +108,7 @@ const Historico = () => {
       const pnl = editingTrade.pnl_usd || 0;
       const rr = risk > 0 ? pnl / risk : 0;
 
-        await axios.put(`http://localhost:8000/api/v1/trades/${editingTrade.id}`, {
+        await api.put(`/trades/${editingTrade.id}`, {
         ativo: editingTrade.ativo,
         direcao: editingTrade.direcao,
         resultado_r: rr,
@@ -127,8 +124,6 @@ const Historico = () => {
         session: editingTrade.session,
         checklist_score: editingTrade.checklist_score,
         imagem_url: editingTrade.imagem_url
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
       });
       setIsEditModalOpen(false);
       fetchData();
