@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-import axios from 'axios';
+import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { 
   History, 
@@ -22,9 +22,7 @@ const HodlerHistory = () => {
     if (!user) return;
     try {
       const token = await user.getIdToken();
-      const res = await axios.get('http://localhost:8000/api/v1/hodler/history', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await api.get('/hodler/history');
       setHolds(res.data);
     } catch (error) {
       console.error("Erro ao carregar histórico:", error);

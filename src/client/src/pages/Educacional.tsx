@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import { 
   BookOpen, 
   ClipboardCheck, 
@@ -39,9 +39,7 @@ const Educacional = () => {
   const fetchMacroEvents = async () => {
     try {
       setLoadingMacro(true);
-      const res = await axios.get('http://localhost:8000/api/v1/macro/events', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await api.get('/macro/events');
       setMacroEvents(res.data);
     } catch (error) {
       console.error("Erro ao buscar eventos macro:", error);

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-import axios from 'axios';
+import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { 
   PieChart, 
@@ -33,9 +33,7 @@ const HodlerDashboard = () => {
     if (!user) return;
     try {
       const token = await user.getIdToken();
-      const res = await axios.get('http://localhost:8000/api/v1/hodler/portfolio', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await api.get('/hodler/portfolio');
       setData(res.data);
     } catch (error) {
       console.error("Erro ao carregar portfolio:", error);

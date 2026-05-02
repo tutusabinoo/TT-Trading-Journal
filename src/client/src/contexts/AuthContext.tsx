@@ -39,7 +39,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Fetch mentor status
         try {
           // Usamos fetch puro aqui para evitar circular dependency com api.ts se necessário
-          const res = await fetch('http://localhost:8000/api/v1/config/me', {
+          const res = await fetch('/api/v1/config/me', {
             headers: { 'Authorization': `Bearer ${idToken}` }
           });
           const data = await res.json();

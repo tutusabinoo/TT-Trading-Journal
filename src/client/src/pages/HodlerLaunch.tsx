@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { 
   PlusSquare, 
@@ -48,13 +48,11 @@ const HodlerLaunch = () => {
 
     try {
       const token = await user?.getIdToken();
-      await axios.post('http://localhost:8000/api/v1/hodler/launch', {
+      await api.post('/hodler/launch', {
         ...formData,
         quantidade: parseFloat(formData.quantidade),
         preco_entrada: parseFloat(formData.preco_entrada),
         valor_investido: parseFloat(formData.valor_investido),
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
       });
       
       setSuccess(true);

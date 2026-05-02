@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { 
   Activity, 
@@ -57,9 +57,7 @@ const Execucao = () => {
     if (!user) return;
     try {
       const token = await user.getIdToken();
-      const res = await axios.get('http://localhost:8000/api/v1/dashboard/analytics', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await api.get('/dashboard/analytics');
       setAnalytics(res.data);
     } catch (error) {
       console.error("Error fetching analytics:", error);
