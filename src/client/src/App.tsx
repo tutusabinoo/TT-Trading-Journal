@@ -7,6 +7,7 @@ import { UIProvider } from './contexts/UIContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
 import { useAuth } from './hooks/useAuth';
+import { useUI } from './contexts/UIContext';
 
 
 // Pages
