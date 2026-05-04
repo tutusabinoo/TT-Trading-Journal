@@ -19,6 +19,7 @@ const HodlerLaunch = () => {
     quantidade: '',
     preco_entrada: '',
     valor_investido: '',
+    tipo: 'BUY' as 'BUY' | 'SELL',
     data: new Date().toISOString().split('T')[0],
     notas: ''
   });
@@ -61,6 +62,7 @@ const HodlerLaunch = () => {
         quantidade: '',
         preco_entrada: '',
         valor_investido: '',
+        tipo: 'BUY',
         data: new Date().toISOString().split('T')[0],
         notas: ''
       });
@@ -103,6 +105,29 @@ const HodlerLaunch = () => {
                 className="w-full bg-white/5 border border-white/10 rounded-2xl p-4 text-white focus:border-blue-500 outline-none transition-all placeholder:text-gray-800"
                 required
               />
+            </div>
+
+            {/* Tipo de Transação */}
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                <PlusSquare className="w-3 h-3" /> Tipo de Operação
+              </label>
+              <div className="grid grid-cols-2 gap-4 p-1 bg-white/5 rounded-2xl border border-white/10 h-[58px]">
+                <button
+                  type="button"
+                  onClick={() => setFormData(prev => ({ ...prev, tipo: 'BUY' }))}
+                  className={`rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${formData.tipo === 'BUY' ? 'bg-emerald-500 text-dark shadow-lg shadow-emerald-500/20' : 'text-gray-500 hover:text-white'}`}
+                >
+                  Compra (BUY)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData(prev => ({ ...prev, tipo: 'SELL' }))}
+                  className={`rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${formData.tipo === 'SELL' ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/20' : 'text-gray-500 hover:text-white'}`}
+                >
+                  Venda (SELL)
+                </button>
+              </div>
             </div>
 
             {/* Data */}
