@@ -31,10 +31,17 @@ interface SidebarProps {
   setIsCollapsed?: (isCollapsed: boolean) => void;
 }
 
-const Sidebar = ({ isOpen = true, setIsOpen, isCollapsed = false, setIsCollapsed }: SidebarProps) => {
+const Sidebar = () => {
   const location = useLocation();
   const { user, logout, isMentor } = useAuth();
-  const { workMode, setWorkMode } = useUI();
+  const { 
+    workMode, 
+    setWorkMode, 
+    isSidebarOpen, 
+    setIsSidebarOpen, 
+    isSidebarCollapsed, 
+    setIsSidebarCollapsed 
+  } = useUI();
   const { accounts, activeAccount, activeAccountId, setActiveAccountId, loading } = useAccounts();
   const navigate = useNavigate();
 
@@ -52,55 +59,71 @@ const Sidebar = ({ isOpen = true, setIsOpen, isCollapsed = false, setIsCollapsed
   const NavLink = ({ to, icon: Icon, children }: { to: string, icon: any, children: React.ReactNode }) => (
     <Link
       to={to}
-      onClick={() => setIsOpen && setIsOpen(false)}
-      className={`flex items-center gap-3 ${isCollapsed ? 'justify-center p-3' : 'px-4 py-2.5'} rounded-xl transition-all duration-200 group ${isActive(to)
+      onClick={() => setIsSidebarOpen(false)}
+      className={`flex items-center gap-3 ${isSidebarCollapsed ? 'justify-center p-3' : 'px-4 py-2.5'} rounded-xl transition-all duration-200 group ${isActive(to)
         ? 'bg-gradient-premium text-dark font-bold shadow-lg shadow-emerald-500/10'
         : 'text-gray-400 hover:text-emerald-400 hover:bg-white/5'
         }`}
-      title={isCollapsed && typeof children === 'string' ? children : undefined}
+      title={isSidebarCollapsed && typeof children === 'string' ? children : undefined}
     >
       <Icon className={`w-4 h-4 flex-shrink-0 ${isActive(to) ? 'text-dark' : 'group-hover:text-emerald-400'}`} />
-      {!isCollapsed && <span className="text-sm font-medium whitespace-nowrap">{children}</span>}
+      {!isSidebarCollapsed && <span className="text-sm font-medium whitespace-nowrap">{children}</span>}
     </Link>
   );
 
   const SectionTitle = ({ children }: { children: React.ReactNode }) => (
-    <div className={`px-4 mt-6 mb-2 ${isCollapsed ? 'text-center' : ''}`}>
+    <div className={`px-4 mt-6 mb-2 ${isSidebarCollapsed ? 'text-center' : ''}`}>
       <span className="text-[10px] font-bold text-gray-600 uppercase tracking-[0.2em]">
-        {isCollapsed ? '•••' : children}
+        {isSidebarCollapsed ? '•••' : children}
       </span>
     </div>
   );
 
   return (
-    <div className={`fixed left-0 top-0 h-full bg-[#0e1117] border-r border-white/5 z-50 flex flex-col overflow-y-auto transition-all duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 ${isCollapsed ? 'w-20' : 'w-64'}`}>
-      {/* Brand Section */}
-      <div className={`p-4 flex ${isCollapsed ? 'flex-col items-center gap-4' : 'flex-row items-center justify-between'} relative`}>
-        <div className="flex items-center gap-2">
-          <img
-            src="https://cdn-icons-png.flaticon.com/512/15753/15753726.png"
-            alt="TT Logo"
-            className="w-8 h-8 drop-shadow-[0_4px_10px_rgba(0,255,163,0.3)] flex-shrink-0"
-          />
-          {!isCollapsed && (
-            <div className="flex flex-col leading-none">
-              <span className="font-black text-sm tracking-tighter italic uppercase bg-clip-text text-transparent bg-gradient-to-r from-[#00FFA3] to-[#0075FF] leading-none">
-                TT Terminal
-              </span>
-            </div>
-          )}
+    <>
+      {/* Mobile Overlay */}
+      {isSidebarOpen && (
+        <div 
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden transition-opacity duration-300"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
+
+      <div className={`fixed left-0 top-0 h-full bg-[#0e1117] border-r border-white/5 z-50 flex flex-col overflow-y-auto transition-all duration-300 ease-in-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 ${isSidebarCollapsed ? 'w-20' : 'w-64'}`}>
+        {/* Brand Section */}
+        <div className={`p-4 flex ${isSidebarCollapsed ? 'flex-col items-center gap-4' : 'flex-row items-center justify-between'} relative`}>
+          <div className="flex items-center gap-2">
+            <img
+              src="https://cdn-icons-png.flaticon.com/512/15753/15753726.png"
+              alt="TT Logo"
+              className="w-8 h-8 drop-shadow-[0_4px_10px_rgba(0,255,163,0.3)] flex-shrink-0"
+            />
+            {!isSidebarCollapsed && (
+              <div className="flex flex-col leading-none">
+                <span className="font-black text-sm tracking-tighter italic uppercase bg-clip-text text-transparent bg-gradient-to-r from-[#00FFA3] to-[#0075FF] leading-none">
+                  TT Terminal
+                </span>
+              </div>
+            )}
+          </div>
+          
+          <button 
+            onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+            className="hidden md:block p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          <button 
+            onClick={() => setIsSidebarOpen(false)}
+            className="md:hidden p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
+          >
+            <X className="w-6 h-6" />
+          </button>
         </div>
-        
-        <button 
-          onClick={() => setIsCollapsed && setIsCollapsed(!isCollapsed)}
-          className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-      </div>
 
       {/* Mode Toggle */}
-      {user && !isCollapsed && (
+      {user && !isSidebarCollapsed && (
         <div className="px-4 pt-2">
           <div className="bg-white/5 p-1 rounded-2xl flex gap-1 border border-white/5">
             <button
@@ -134,7 +157,7 @@ const Sidebar = ({ isOpen = true, setIsOpen, isCollapsed = false, setIsCollapsed
         ) : workMode === 'TRADER' ? (
           <>
             {/* Account Selector Section */}
-            {!isCollapsed ? (
+            {!isSidebarCollapsed ? (
               <div className="px-2 mb-4">
                 <div className="bg-white/5 rounded-2xl p-3 border border-white/5">
                   <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest block mb-2 px-1">
@@ -227,12 +250,12 @@ const Sidebar = ({ isOpen = true, setIsOpen, isCollapsed = false, setIsCollapsed
 
       {/* Footer / User */}
       {user && (
-        <div className={`p-4 mt-auto border-t border-white/5 ${isCollapsed ? 'flex flex-col items-center gap-4' : 'space-y-4'}`}>
-          <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'gap-3 px-2'}`}>
+        <div className={`p-4 mt-auto border-t border-white/5 ${isSidebarCollapsed ? 'flex flex-col items-center gap-4' : 'space-y-4'}`}>
+          <div className={`flex items-center ${isSidebarCollapsed ? 'justify-center' : 'gap-3 px-2'}`}>
             <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center border border-white/10 overflow-hidden flex-shrink-0">
               {user.photoURL ? <img src={user.photoURL} alt="p" className="w-full h-full object-cover" /> : <Users className="w-4 h-4 text-gray-500" />}
             </div>
-            {!isCollapsed && (
+            {!isSidebarCollapsed && (
               <div className="flex flex-col min-w-0">
                 <span className="text-xs font-bold text-white truncate">{user.displayName || 'Trader'}</span>
                 <span className="text-[10px] text-gray-500 truncate">{user.email}</span>
@@ -242,15 +265,16 @@ const Sidebar = ({ isOpen = true, setIsOpen, isCollapsed = false, setIsCollapsed
           <button
             onClick={handleLogout}
             title="Encerrar Sessão"
-            className={`flex items-center justify-center gap-2 py-3 rounded-2xl bg-white/5 text-gray-400 hover:text-red-400 hover:bg-red-400/5 transition-all duration-300 group border border-transparent hover:border-red-400/10 shadow-sm ${isCollapsed ? 'w-10 h-10 p-0' : 'w-full px-4'}`}
+            className={`flex items-center justify-center gap-2 py-3 rounded-2xl bg-white/5 text-gray-400 hover:text-red-400 hover:bg-red-400/5 transition-all duration-300 group border border-transparent hover:border-red-400/10 shadow-sm ${isSidebarCollapsed ? 'w-10 h-10 p-0' : 'w-full px-4'}`}
           >
             <LogOut className="w-4 h-4 flex-shrink-0 group-hover:text-red-400" />
-            {!isCollapsed && <span className="text-xs font-bold uppercase tracking-wider">Encerrar Sessão</span>}
+            {!isSidebarCollapsed && <span className="text-xs font-bold uppercase tracking-wider">Encerrar Sessão</span>}
           </button>
         </div>
       )}
     </div>
-  );
+  </>
+);
 };
 
 export default Sidebar;

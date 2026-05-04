@@ -1,19 +1,29 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useUI } from '../contexts/UIContext';
 import { 
   Bell, 
   Search, 
   Settings, 
   LayoutDashboard,
-  ShieldCheck
+  ShieldCheck,
+  Menu
 } from 'lucide-react';
 
 const Navbar = () => {
   const { user } = useAuth();
+  const { isSidebarOpen, setIsSidebarOpen } = useUI();
 
   return (
-    <nav className="h-20 border-b border-white/5 bg-[#0e1117]/80 backdrop-blur-md sticky top-0 z-40 px-8 flex items-center justify-between">
-      <div className="flex items-center gap-6 flex-1">
+    <nav className="h-20 border-b border-white/5 bg-[#0e1117]/80 backdrop-blur-md sticky top-0 z-40 px-4 md:px-8 flex items-center justify-between">
+      <div className="flex items-center gap-4 flex-1">
+        <button 
+          onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+          className="p-2 md:hidden text-gray-400 hover:text-white transition-colors"
+        >
+          <Menu className="w-6 h-6" />
+        </button>
+
         <div className="relative w-full max-w-md hidden md:block">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
           <input 

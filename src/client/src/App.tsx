@@ -34,16 +34,21 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 import { Outlet } from 'react-router-dom';
 
-const Layout = () => (
-  <div className="min-h-screen bg-[#0e1117] flex">
-    <Sidebar />
-    <div className="flex-1 ml-64 flex flex-col min-w-0">
-      <main className="flex-1 pb-12">
-        <Outlet />
-      </main>
+const Layout = () => {
+  const { isSidebarCollapsed } = useUI();
+  
+  return (
+    <div className="min-h-screen bg-[#0e1117] flex">
+      <Sidebar />
+      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'}`}>
+        <Navbar />
+        <main className="flex-1 pb-12">
+          <Outlet />
+        </main>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const PublicLayout = () => (
   <div className="min-h-screen bg-[#0e1117] flex flex-col">

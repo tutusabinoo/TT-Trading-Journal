@@ -8,6 +8,10 @@ interface UIContextType {
   setWorkMode: (mode: WorkMode) => void;
   activeAccountId: string | null;
   setActiveAccountId: (id: string | null) => void;
+  isSidebarOpen: boolean;
+  setIsSidebarOpen: (isOpen: boolean) => void;
+  isSidebarCollapsed: boolean;
+  setIsSidebarCollapsed: (isCollapsed: boolean) => void;
 }
 
 const UIContext = createContext<UIContextType | undefined>(undefined);
@@ -20,6 +24,11 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
 
   const [activeAccountId, setActiveAccountIdState] = useState<string | null>(() => {
     return localStorage.getItem('tt_active_account_id');
+  });
+
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsedState] = useState(() => {
+    return localStorage.getItem('tt_sidebar_collapsed') === 'true';
   });
 
   const setWorkMode = (mode: WorkMode) => {
@@ -36,8 +45,22 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
     }
   };
 
+  const setIsSidebarCollapsed = (isCollapsed: boolean) => {
+    setIsSidebarCollapsedState(isCollapsed);
+    localStorage.setItem('tt_sidebar_collapsed', String(isCollapsed));
+  };
+
   return (
-    <UIContext.Provider value={{ workMode, setWorkMode, activeAccountId, setActiveAccountId }}>
+    <UIContext.Provider value={{ 
+      workMode, 
+      setWorkMode, 
+      activeAccountId, 
+      setActiveAccountId,
+      isSidebarOpen,
+      setIsSidebarOpen,
+      isSidebarCollapsed,
+      setIsSidebarCollapsed
+    }}>
       {children}
     </UIContext.Provider>
   );
