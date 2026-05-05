@@ -41,9 +41,9 @@ export function Hero() {
                 <ArrowRight className="h-5 w-5" />
               </Button>
             </Link>
-            <Link to="/login">
+            <Link to="/sobre">
               <Button variant="glass" size="xl">
-                Fazer Login
+                Entenda o TT Terminal
               </Button>
             </Link>
           </div>

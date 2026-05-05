@@ -5,7 +5,7 @@ import { Navbar } from "@/components/landing/Navbar";
 import { Footer } from "@/components/landing/Footer";
 import { Check, MessageCircle, Users, User, Handshake, ArrowRight, Sparkles } from "lucide-react";
 
-const WHATSAPP_NUMBER = "5511999999999"; // ajuste conforme necessário
+const WHATSAPP_NUMBER = "5591989321598"; // ajuste conforme necessário
 const waLink = (msg: string) =>
   `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
 

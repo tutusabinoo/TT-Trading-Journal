@@ -15,6 +15,7 @@ const LandingPage = lazy(() => import('./pages/LandingPage'));
 const PlanosPage = lazy(() => import('./pages/PlanosPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const Sobre = lazy(() => import('./pages/Sobre'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const Execucao = lazy(() => import('./pages/Execucao'));
 const Historico = lazy(() => import('./pages/Historico'));
@@ -77,6 +78,7 @@ const AppRoutes = () => {
           <Route path="/" element={<LandingPage />} />
           <Route path="/planos" element={<PlanosPage />} />
           <Route path="/contato" element={<ContactPage />} />
+          <Route path="/sobre" element={<Sobre />} />
           <Route path="/login" element={<LoginPage />} />
         </Route>
 
