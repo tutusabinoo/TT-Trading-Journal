@@ -51,7 +51,7 @@ const DashboardPage: React.FC = () => {
   const [lessonPage, setLessonPage] = useState(0);
   const lessonsPerPage = 8;
 
-  const { activeAccountId } = useAccounts();
+  const { activeAccountId, loading: accountsLoading } = useAccounts();
 
   const filteredTrades = useMemo(() => {
     if (!data?.trades) return [];
@@ -61,7 +61,9 @@ const DashboardPage: React.FC = () => {
 
   const fetchDashboardData = async () => {
     if (!activeAccountId) {
-      setLoading(false);
+      if (!accountsLoading) {
+        setLoading(false);
+      }
       return;
     }
 
@@ -154,7 +156,7 @@ const DashboardPage: React.FC = () => {
     return Number(val).toFixed(decimals);
   };
 
-  if (loading && !data) {
+  if ((loading || accountsLoading) && !data) {
     return (
       <div className="flex flex-col items-center justify-center h-[80vh] gap-4">
         <Loader2 className="w-12 h-12 text-[#60B4FF] animate-spin" />

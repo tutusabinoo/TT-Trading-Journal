@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { Menu } from 'lucide-react';
+import { Menu, Calendar } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import { AuthProvider } from './contexts/AuthContext';
 import { UIProvider } from './contexts/UIContext';
@@ -107,7 +107,25 @@ const AppRoutes = () => {
 
           {/* PLACEHOLDERS */}
           <Route path="/biblioteca" element={<BibliotecaPage />} />
-          <Route path="/calendario" element={<div className="p-20 text-center font-bold text-gray-700 uppercase italic tracking-widest">Sincronizando Calendário Macro...</div>} />
+          <Route 
+            path="/calendario" 
+            element={
+              <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 p-12 text-center animate-in fade-in duration-700">
+                <div className="w-20 h-20 bg-emerald-500/10 rounded-3xl flex items-center justify-center border border-emerald-500/20">
+                  <Calendar className="w-10 h-10 text-emerald-400 opacity-50" />
+                </div>
+                <div className="space-y-2">
+                  <h2 className="text-2xl font-black text-white italic uppercase tracking-tighter">Calendário Macro</h2>
+                  <p className="text-gray-500 font-bold text-[10px] uppercase tracking-[0.2em] max-w-xs mx-auto leading-relaxed">
+                    Módulo em desenvolvimento técnico. Em breve, você terá acesso ao fluxo institucional e eventos de alta volatilidade diretamente no terminal.
+                  </p>
+                </div>
+                <div className="px-4 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-[10px] font-black text-emerald-400 uppercase tracking-widest">
+                  Coming Soon v2.5
+                </div>
+              </div>
+            } 
+          />
           <Route path="/settings" element={<SettingsPage />} />
 
           <Route path="/hodler-settings" element={<div className="p-20 text-center font-bold text-blue-900 uppercase italic tracking-widest">Configurações Hodler...</div>} />

@@ -31,6 +31,7 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const refreshAccounts = async () => {
     if (!user) return;
+    setLoading(true);
     try {
       const response = await api.get('/config/accounts');
       setAccounts(response.data);
