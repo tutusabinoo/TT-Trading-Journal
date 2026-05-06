@@ -24,4 +24,8 @@ class Settings:
     VECTOR_STORE_PATH: str = "vector_store"
     KNOWLEDGE_DIR: str = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))), "openAPI's")
 
+    # Asaas
+    ASAAS_API_KEY: str = os.getenv("ASAAS_API_KEY")
+    ASAAS_URL: str = "https://www.asaas.com/api/v3"
+
 settings = Settings()
