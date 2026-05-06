@@ -8,7 +8,11 @@ import {
   Activity,
   AlertTriangle,
   Check,
-  Loader2
+  Loader2,
+  Globe,
+  Cpu,
+  Link as LinkIcon,
+  Smartphone
 } from 'lucide-react';
 
 const MOTIVOS_STOP = ["", "Stop de jogo", "Erro técnico/de leitura", "Erro de disciplina"];
@@ -29,12 +33,22 @@ const ERROS_COMUNS = [
 const SESSIONS = ["Ásia", "Europa", "Nova York (NY)"];
 const SENTIMENTOS = ["Normal", "Ganância", "Vingança", "Medo", "Hesitação", "Excesso de Confiança"];
 
+const BROKERS = [
+  { name: 'OKX', category: 'Crypto' },
+  { name: 'BitGet', category: 'Crypto' },
+  { name: 'Bybit', category: 'Crypto' },
+  { name: 'Hyperliquid', category: 'Perpetual DEX' },
+  { name: 'Tickmill', category: 'Forex' },
+  { name: 'Clear', category: 'Ações BR' },
+];
+
 const LancarTrade = () => {
   const { token } = useAuth();
   const { accounts, activeAccountId } = useAccounts();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<'manual' | 'api'>('manual');
 
   // Auto-hide success message after 5 seconds
   useEffect(() => {
@@ -170,15 +184,43 @@ const LancarTrade = () => {
 
   return (
     <div className="px-8 pt-10 max-w-7xl mx-auto min-h-screen pb-24">
-      <div className="flex justify-between items-end mb-8">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-6">
         <div>
           <h1 className="text-3xl font-bold text-white flex items-center gap-3 italic uppercase tracking-tighter">
             <PlusCircle className="text-emerald-500 w-8 h-8" />
             Lançar Trade
           </h1>
           <p className="text-slate-400 mt-2">
-            Registro manual sincronizado com as configurações de risco de ${baseRiskUsd.toFixed(2)} por 1R.
+            {mode === 'manual' 
+              ? `Registro manual sincronizado com as configurações de risco de $${baseRiskUsd.toFixed(2)} por 1R.`
+              : 'Conecte suas contas para sincronização automática de trades.'}
           </p>
+        </div>
+
+        {/* --- SWITCH MODE --- */}
+        <div className="flex bg-[#13171f] p-1 rounded-xl border border-white/5 shadow-2xl">
+          <button 
+            onClick={() => setMode('manual')}
+            className={`px-6 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all duration-300 flex items-center gap-2 ${
+              mode === 'manual' 
+                ? 'bg-emerald-500 text-black shadow-lg shadow-emerald-500/20' 
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <PlusCircle className="w-4 h-4" />
+            Lançamento Manual
+          </button>
+          <button 
+            onClick={() => setMode('api')}
+            className={`px-6 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all duration-300 flex items-center gap-2 ${
+              mode === 'api' 
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' 
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Cpu className="w-4 h-4" />
+            Conectar API
+          </button>
         </div>
       </div>
 
@@ -201,7 +243,8 @@ const LancarTrade = () => {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      {mode === 'manual' ? (
+        <form onSubmit={handleSubmit} className="space-y-6">
 
         {/* --- LINHA 1, 2 e 3 (Grid de 3 Colunas) --- */}
         <div className="bg-[#13171f] border border-white/5 rounded-2xl p-6">
@@ -334,7 +377,51 @@ const LancarTrade = () => {
           )}
         </button>
 
-      </form>
+        </form>
+      ) : (
+        /* --- API INTEGRATION VIEW --- */
+        <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <div className="bg-[#13171f] border border-white/5 rounded-3xl p-10 text-center relative overflow-hidden">
+            {/* Background Glow */}
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1/2 h-1/2 bg-blue-500/10 blur-[120px] pointer-events-none" />
+            
+            <div className="relative z-10 max-w-2xl mx-auto">
+              <div className="inline-flex p-4 bg-blue-500/10 rounded-2xl mb-6">
+                <Cpu className="w-12 h-12 text-blue-500 animate-pulse" />
+              </div>
+              <h2 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-4">
+                Sincronização Automática
+              </h2>
+              <p className="text-slate-400 text-lg mb-10 leading-relaxed">
+                Estamos trabalhando arduamente para integrar o <span className="text-white font-bold italic">TT Terminal</span> diretamente com suas corretoras favoritas. Em breve, seus trades aparecerão aqui automaticamente via API.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                {BROKERS.map((broker) => (
+                  <div 
+                    key={broker.name}
+                    className="bg-[#0e1117] border border-white/5 p-6 rounded-2xl group hover:border-blue-500/30 transition-all duration-500"
+                  >
+                    <div className="flex flex-col items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center overflow-hidden group-hover:scale-110 transition-transform duration-500">
+                        <Globe className="w-6 h-6 text-slate-500" />
+                      </div>
+                      <div className="text-center">
+                        <p className="text-white font-black uppercase italic tracking-tighter">{broker.name}</p>
+                        <p className="text-[10px] text-slate-500 font-bold uppercase mt-1">{broker.category}</p>
+                      </div>
+                      <div className="px-3 py-1 bg-orange-500/10 border border-orange-500/20 rounded-full">
+                        <span className="text-[9px] font-black text-orange-500 uppercase tracking-widest italic">Integração em progresso</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
