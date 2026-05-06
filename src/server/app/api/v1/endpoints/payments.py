@@ -1,6 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from app.services.payment_service import payment_service
-from app.services.firebase_service import get_user_config, save_user_config
+from app.services.firebase_service import (
+    get_user_config, 
+    save_user_config,
+    create_user_invite,
+    send_password_reset_email
+)
 from app.core.auth import get_current_user_optional
 from datetime import datetime, timezone
 import logging
@@ -13,6 +18,14 @@ class PIXRequest(BaseModel):
     email: Optional[EmailStr] = None
     name: Optional[str] = None
     cpfCnpj: Optional[str] = None
+
+class CardRequest(BaseModel):
+    email: Optional[EmailStr] = None
+    name: Optional[str] = None
+    cpfCnpj: Optional[str] = None
+    postalCode: Optional[str] = None
+    phone: Optional[str] = None
+    card: dict
 
 @router.post("/create-pix")
 async def create_pix(
@@ -57,7 +70,57 @@ async def create_pix(
             "customer_id": customer_id
         }
     except Exception as e:
-        logging.error(f"Erro no processamento de pagamento Asaas: {str(e)}")
+        logging.error(f"Erro no processamento de pagamento PIX Asaas: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+
+@router.post("/create-card")
+async def create_card(
+    req: CardRequest,
+    current_user: Optional[dict] = Depends(get_current_user_optional)
+):
+    """
+    Cria uma cobrança de Cartão de Crédito.
+    """
+    try:
+        if current_user:
+            user_id = current_user.get("uid")
+            email = current_user.get("email")
+            name = current_user.get("name", email)
+            logging.info(f"Gerando CARTÃO para usuário LOGADO: {email}")
+        else:
+            user_id = req.email
+            email = req.email
+            name = req.name or email
+            logging.info(f"Gerando CARTÃO para VISITANTE: {email}")
+
+        # 1. Criar ou recuperar cliente no Asaas
+        customer_id = payment_service.create_customer(user_id, email, name, req.cpfCnpj)
+        
+        # 2. Dados de faturamento do dono do cartão
+        holder_info = {
+            "name": name,
+            "email": email,
+            "cpfCnpj": req.cpfCnpj,
+            "postalCode": req.postalCode,
+            "phone": req.phone
+        }
+        
+        # 3. Criar cobrança de Cartão de Crédito
+        payment = payment_service.create_card_payment(
+            user_id=user_id,
+            customer_id=customer_id,
+            amount=97.00,
+            card_data=req.card,
+            holder_info=holder_info
+        )
+        
+        return {
+            "payment_id": payment.get("id"),
+            "status": payment.get("status"),
+            "amount": 97.00
+        }
+    except Exception as e:
+        logging.error(f"Erro no processamento de cartão Asaas: {str(e)}")
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.post("/webhook/asaas")
@@ -74,16 +137,39 @@ async def asaas_webhook(request: Request):
         logging.info(f"Webhook Asaas recebido: Evento={event}, UserID={user_id}")
         
         if event in ["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"] and user_id:
-            # Atualizar o status do usuário para Premium no Firestore
+            # 1. Automação de Convites para Visitantes (Guest Checkout)
+            # Se o externalReference (user_id) contiver '@', tratamos como email de convidado
+            is_guest = "@" in user_id
+            
+            if is_guest:
+                logging.info(f"Pagamento de VISITANTE confirmado ({user_id}). Iniciando automação de convite...")
+                try:
+                    # Tenta criar o convite (pré-cadastro no Firebase)
+                    # O Asaas retorna o nome do cliente no campo 'customerName' (se disponível)
+                    name = payment.get("customerName", "Trader Pro")
+                    create_user_invite(user_id, name)
+                    
+                    # Dispara o e-mail de primeiro acesso (via reset password)
+                    send_password_reset_email(user_id)
+                    logging.info(f"Convite enviado com sucesso para {user_id}.")
+                except Exception as invite_err:
+                    # Se o erro for que o usuário já existe, não tem problema, apenas prosseguimos para liberar o premium
+                    if "already exists" in str(invite_err).lower():
+                        logging.info(f"Usuário {user_id} já possui cadastro. Ignorando criação de convite.")
+                    else:
+                        logging.error(f"Erro ao gerar convite automático: {str(invite_err)}")
+
+            # 2. Liberação do Acesso Premium
             update_data = {
                 "is_premium": True,
                 "subscription_date": datetime.now(timezone.utc).isoformat(),
                 "plan_type": "pro",
                 "last_payment_id": payment.get("id"),
-                "email_vinculado": user_id if "@" in user_id else None # Se for email, salva como vinculo
+                "email_vinculado": user_id if is_guest else None
             }
+            
             save_user_config(user_id, update_data)
-            logging.info(f"Acesso PREMIUM liberado para {user_id}.")
+            logging.info(f"Status PREMIUM ativado para {user_id}.")
             return {"status": "success"}
             
         return {"status": "ignored"}

@@ -3,265 +3,139 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Navbar } from "@/components/landing/Navbar";
 import { Footer } from "@/components/landing/Footer";
-import { Check, MessageCircle, Users, User, Handshake, ArrowRight, Sparkles, Loader2, Copy, CheckCircle2, QrCode } from "lucide-react";
+import { Check, MessageCircle, Users, User, Handshake, ArrowRight, Sparkles } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { toast } from "sonner";
+import { useNavigate } from "react-router-dom";
 
 const WHATSAPP_NUMBER = "5591989321598"; // ajuste conforme necessário
 const waLink = (msg: string) =>
   `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
 
 export default function PlanosPage() {
-  const { token, user } = useAuth();
-  const [showPixModal, setShowPixModal] = useState(false);
-  const [pixData, setPixData] = useState<{ encodedImage: string; payload: string; amount: number } | null>(null);
-  const [isLoadingPayment, setIsLoadingPayment] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [guestInfo, setGuestInfo] = useState({ name: '', email: '', cpfCnpj: '' });
-  const [showIdStep, setShowIdStep] = useState(false);
+  const { user } = useAuth();
+  const navigate = useNavigate();
 
   const handleSubscribe = async () => {
-    console.log('Botão Assinar Agora (PIX) clicado!');
-    console.log('Status Auth -> User:', user ? user.email : 'Nenhum', '| Token:', token ? 'OK' : 'AUSENTE');
-    
-    // Se não estiver logado e ainda não preencheu os dados de visitante
-    if (!token && !showIdStep && !pixData) {
-      console.log('Usuário não logado. Solicitando identificação rápida.');
-      setShowIdStep(true);
-      setShowPixModal(true);
-      return;
-    }
-
-    setIsLoadingPayment(true);
-    try {
-      const payload = !token ? { 
-        email: guestInfo.email, 
-        name: guestInfo.name,
-        cpfCnpj: guestInfo.cpfCnpj 
-      } : {};
-      
-      const response = await fetch('/api/v1/payments/create-pix', {
-        method: 'POST',
-        headers: {
-          'Authorization': token ? `Bearer ${token}` : '',
-          'Content-Type': 'application/json'
-        },
-        body: !token ? JSON.stringify(payload) : undefined
-      });
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || 'Falha ao gerar pagamento');
-      }
-      
-      const data = await response.json();
-      setPixData(data);
-      setShowIdStep(false);
-      setShowPixModal(true);
-    } catch (error: any) {
-      console.error("Erro capturado na função handleSubscribe:", error);
-      toast.error(`Erro ao gerar pagamento PIX: ${error.message || 'Tente novamente.'}`);
-    } finally {
-      setIsLoadingPayment(false);
-    }
-  };
-
-  const copyToClipboard = () => {
-    if (pixData?.payload) {
-      navigator.clipboard.writeText(pixData.payload);
-      setCopied(true);
-      toast.success("Código PIX copiado!");
-      setTimeout(() => setCopied(false), 2000);
-    }
+    navigate('/checkout');
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground landing-page-root">
+    <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="pt-28 pb-20">
-        <section className="max-w-7xl mx-auto px-6 text-center space-y-6 mb-16">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary/30 bg-primary/5 text-sm text-primary backdrop-blur-sm">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Planos &amp; Contratação</span>
-          </div>
-          <h1 className="font-display text-4xl md:text-6xl font-bold tracking-tight">
-            Escolha o plano ideal e <span className="text-gradient">evolua sua técnica</span>
+      <main className="container-page py-20">
+        {/* Header Section */}
+        <div className="text-center mb-16 max-w-3xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <h1 className="font-display text-4xl md:text-5xl font-bold mb-6 text-gradient">
+            Escolha seu Nível de Operação
           </h1>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Acesso imediato ao Plano Pro via PIX. Para mentores e parcerias, fale diretamente com nossa equipe.
+          <p className="text-muted-foreground text-lg">
+            Do iniciante ao profissional, temos as ferramentas que você precisa para dominar o mercado financeiro.
           </p>
-        </section>
+        </div>
 
-        <section className="max-w-7xl mx-auto px-6 grid md:grid-cols-3 gap-6 mb-20">
+        {/* Pricing Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-24">
+          {/* Plano Free */}
           <PlanCard
-            icon={<User className="h-6 w-6" />}
-            tag="Trader Individual"
-            title="Para o trader que quer disciplina e evolução"
-            highlight
-            priceLabel="R$ 97,00 /mês"
+            icon={<User />}
+            tag="Iniciante"
+            title="TT Free"
             features={[
-              "Diário operacional de alta precisão",
-              "IA Mentor com SMC/ICT, Wyckoff, Elliot e Gestão de Risco",
-              "Sistema de controle de disciplina integrado",
-              "Acesso completo à Biblioteca para Estudos",
-              "Métricas e análises comportamentais",
+              "Diário de Trades Básico",
+              "Histórico de 30 dias",
+              "Relatórios de Performance",
+              "Comunidade Aberta",
             ]}
-            ctaLabel="Assinar Agora (PIX)"
+            ctaLabel="Começar Grátis"
+            waMessage="Olá! Quero ativar meu plano gratuito do TT Terminal."
+          />
+
+          {/* Plano Pro */}
+          <PlanCard
+            icon={<Sparkles />}
+            tag="Mais Popular"
+            title="TT Pro"
+            highlight
+            priceLabel="R$ 97 / mês"
+            features={[
+              "IA Mentor Ilimitado",
+              "MFE / MAE Completo",
+              "Módulo Hodler Avançado",
+              "Análise de Risco em Tempo Real",
+              "Exportação de Dados",
+              "Suporte Prioritário",
+            ]}
+            ctaLabel="Quero Contratar"
             onSubscribe={handleSubscribe}
-            isLoading={isLoadingPayment}
           />
 
+          {/* Plano Mentor */}
           <PlanCard
-            icon={<Users className="h-6 w-6" />}
-            tag="Mentor de Traders"
-            title="Para mentores que querem escalar sua comunidade"
-            highlight
+            icon={<Handshake />}
+            tag="Educacional"
+            title="TT Mentor"
             features={[
-              "Sistema White Label para sua comunidade",
-              "Mentoria integrada à Biblioteca de Estudos",
-              "IA Mentor treinada com sua metodologia",
-              "Acesso direto ao dashboard de cada aluno",
-              "Compartilhamento de trades e setups didáticos",
+              "Gestão de Alunos Ilimitada",
+              "Acompanhamento em Tempo Real",
+              "Customização de Regras",
+              "Área de Membros Própria",
+              "White Label (Opcional)",
+              "Suporte Estratégico",
             ]}
-            ctaLabel="Quero contratar"
-            waMessage="Olá! Sou mentor e tenho interesse no plano Mentor de Traders do TT Trading Terminal."
+            ctaLabel="Falar com Especialista"
+            waMessage="Olá! Gostaria de informações sobre o plano para Mentores."
           />
+        </div>
 
-          <PlanCard
-            icon={<Handshake className="h-6 w-6" />}
-            tag="Cooparticipativo"
-            title="Modelo flexível para mentor + comunidade"
-            highlight
-            features={[
-              "Mentor contrata e disponibiliza ao grupo",
-              "Valor adicional definido pelo mentor",
-              "Sem preço fixo — condições sob consulta",
-              "Ideal para comunidades de qualquer tamanho",
-              "Atendimento consultivo personalizado",
-            ]}
-            priceLabel="Sob consulta"
-            ctaLabel="Quero contratar"
-            waMessage="Olá! Tenho interesse no plano Cooparticipativo do TT Trading Terminal e gostaria de mais informações."
-          />
-        </section>
-
-        <section className="max-w-3xl mx-auto px-6">
-          <div className="rounded-3xl bg-gradient-card border border-primary/30 p-8 md:p-12 shadow-glow">
-            <div className="text-center space-y-3 mb-8">
-              <h2 className="font-display text-3xl md:text-4xl font-bold tracking-tight">
-                Prefere que <span className="text-gradient">a gente te ligue</span>?
-              </h2>
-              <p className="text-muted-foreground">
-                Deixe seus dados — nossa equipe de contratação entra em contato.
-              </p>
-            </div>
-            <ContactForm />
+        {/* Social Proof / Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 py-16 border-y border-border/40">
+          <div className="text-center">
+            <div className="text-3xl font-display font-bold text-primary mb-1">2.000+</div>
+            <div className="text-sm text-muted-foreground uppercase tracking-widest">Traders Ativos</div>
           </div>
-        </section>
+          <div className="text-center border-x border-border/40">
+            <div className="text-3xl font-display font-bold text-primary mb-1">R$ 50M+</div>
+            <div className="text-sm text-muted-foreground uppercase tracking-widest">Volume Analisado</div>
+          </div>
+          <div className="text-center">
+            <div className="text-3xl font-display font-bold text-primary mb-1">98%</div>
+            <div className="text-sm text-muted-foreground uppercase tracking-widest">Satisfação</div>
+          </div>
+        </div>
 
-        <Dialog open={showPixModal} onOpenChange={setShowPixModal}>
-          <DialogContent className="sm:max-w-md bg-[#0e1117] border-primary/20 text-white">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-xl font-bold uppercase italic italic tracking-tight">
-                <QrCode className="text-primary h-5 w-5" /> 
-                {showIdStep ? "Identificação para Acesso" : "Pagamento PIX"}
-              </DialogTitle>
-              <DialogDescription className="text-gray-400">
-                {showIdStep 
-                  ? "Informe onde você quer receber seu acesso Premium após o pagamento." 
-                  : "Escaneie o QR Code ou copie o código para finalizar sua assinatura Pro."}
-              </DialogDescription>
-            </DialogHeader>
-            
-            <div className="flex flex-col items-center justify-center p-6 space-y-6">
-              {showIdStep ? (
-                <div className="w-full space-y-4">
-                  <div className="space-y-2">
-                    <label className="text-[10px] uppercase font-bold text-gray-500">Seu Nome</label>
-                    <Input 
-                      placeholder="Ex: João Silva" 
-                      value={guestInfo.name}
-                      onChange={(e) => setGuestInfo({...guestInfo, name: e.target.value})}
-                      className="bg-white/5 border-white/10"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] uppercase font-bold text-gray-500">Email (Para liberar o acesso)</label>
-                    <Input 
-                      type="email" 
-                      placeholder="voce@email.com" 
-                      value={guestInfo.email}
-                      onChange={(e) => setGuestInfo({...guestInfo, email: e.target.value})}
-                      className="bg-white/5 border-white/10"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] uppercase font-bold text-gray-500">CPF ou CNPJ (Exigido pelo Asaas)</label>
-                    <Input 
-                      placeholder="000.000.000-00" 
-                      value={guestInfo.cpfCnpj}
-                      onChange={(e) => setGuestInfo({...guestInfo, cpfCnpj: e.target.value})}
-                      className="bg-white/5 border-white/10"
-                    />
-                  </div>
-                  <Button 
-                    onClick={handleSubscribe} 
-                    className="w-full" 
-                    variant="hero"
-                    disabled={isLoadingPayment || !guestInfo.email || !guestInfo.cpfCnpj}
-                  >
-                    {isLoadingPayment ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ArrowRight className="h-4 w-4 mr-2" />}
-                    Gerar PIX de Assinatura
-                  </Button>
-                </div>
-              ) : pixData && (
-                <>
-                  <div className="p-4 bg-white rounded-2xl shadow-xl shadow-primary/10">
-                    <img 
-                      src={`data:image/png;base64,${pixData.encodedImage}`} 
-                      alt="QR Code PIX" 
-                      className="w-48 h-48"
-                    />
-                  </div>
-                  
-                  <div className="w-full space-y-4">
-                    <div className="flex justify-between items-center text-sm font-bold uppercase tracking-widest text-gray-400 border-b border-white/5 pb-2">
-                      <span>Valor:</span>
-                      <span className="text-primary text-lg">R$ {pixData.amount.toFixed(2)}</span>
+        {/* Custom Section */}
+        <div className="mt-24 bg-gradient-card rounded-3xl p-12 md:p-16 border border-border/60 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 blur-3xl rounded-full -mr-32 -mt-32 group-hover:bg-primary/20 transition-smooth" />
+          
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center relative z-10">
+            <div>
+              <h2 className="font-display text-3xl md:text-4xl font-bold mb-6">
+                Precisa de uma solução corporativa?
+              </h2>
+              <p className="text-muted-foreground text-lg mb-8">
+                Desenvolvemos ferramentas personalizadas para corretoras, mesas proprietárias e fundos de investimento.
+              </p>
+              <div className="space-y-4">
+                {[
+                  "Integração via API",
+                  "Métricas customizadas",
+                  "Gestão de múltiplos traders",
+                  "Infraestrutura dedicada",
+                ].map((item) => (
+                  <div key={item} className="flex items-center gap-3">
+                    <div className="h-5 w-5 rounded-full bg-primary/20 flex items-center justify-center">
+                      <Check className="h-3 w-3 text-primary" />
                     </div>
-                    
-                    <div className="space-y-2">
-                      <p className="text-[10px] uppercase font-black text-gray-500 tracking-widest text-center">Código Copia e Cola</p>
-                      <div className="p-3 bg-white/5 border border-white/10 rounded-xl break-all text-[10px] font-mono text-gray-300 relative group">
-                        {pixData.payload}
-                      </div>
-                    </div>
-                    
-                    <Button 
-                      onClick={copyToClipboard}
-                      variant="hero" 
-                      className="w-full gap-2 h-12"
-                    >
-                      {copied ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                      {copied ? "Copiado!" : "Copiar Código Pix"}
-                    </Button>
+                    <span className="font-semibold text-sm">{item}</span>
                   </div>
-                  
-                  <p className="text-[9px] text-gray-500 text-center uppercase font-bold tracking-[0.2em] animate-pulse">
-                    Aguardando confirmação do pagamento...
-                  </p>
-                </>
-              )}
+                ))}
+              </div>
             </div>
-          </DialogContent>
-        </Dialog>
+            <div className="bg-background/40 backdrop-blur-xl p-8 rounded-2xl border border-border/40">
+              <ContactForm />
+            </div>
+          </div>
+        </div>
       </main>
       <Footer />
     </div>
@@ -321,13 +195,10 @@ function PlanCard({
           variant={highlight ? "hero" : "glass"} 
           size="lg" 
           className="w-full gap-2"
-          onClick={() => {
-            console.log('Clique detectado no componente Button do PlanCard');
-            onSubscribe();
-          }}
+          onClick={onSubscribe}
           disabled={isLoading}
         >
-          {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          {isLoading ? <span className="animate-spin mr-2">◌</span> : <Sparkles className="h-4 w-4" />}
           {ctaLabel}
         </Button>
       ) : (
