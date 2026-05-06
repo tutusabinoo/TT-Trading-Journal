@@ -74,10 +74,10 @@ const Sobre = () => {
       <Navbar />
       
       {/* Header Seção */}
-      <div className="relative h-[450px] flex items-center justify-center overflow-hidden border-b border-white/5 pt-16">
+      <div className="relative min-h-[500px] py-24 flex items-center justify-center overflow-hidden border-b border-white/5 pt-32">
         <div className="absolute inset-0 bg-gradient-to-b from-[#60B4FF]/10 to-transparent" />
-        <div className="relative z-10 text-center space-y-4 px-6">
-          <h1 className="text-5xl md:text-7xl font-black text-white italic tracking-tighter uppercase leading-none">
+        <div className="relative z-10 text-center space-y-6 px-6">
+          <h1 className="text-5xl md:text-7xl font-black text-white italic tracking-tighter uppercase leading-[1.1]">
             Rigor Matemático <br /> 
             <span className="text-[#60B4FF]">Vantagem Estatística</span>
           </h1>
@@ -87,7 +87,7 @@ const Sobre = () => {
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-6 -mt-20 relative z-20">
+      <div className="max-w-6xl mx-auto px-6 md:-mt-20 -mt-10 relative z-20">
         
         {/* 1. Seção: O Motor de Performance */}
         <section className="mb-32">
