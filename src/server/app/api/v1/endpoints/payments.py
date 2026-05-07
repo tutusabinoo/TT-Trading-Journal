@@ -10,18 +10,18 @@ from app.services.firebase_service import (
 from app.core.auth import get_current_user_optional
 from datetime import datetime, timezone
 import logging
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
 from typing import Optional
 
 router = APIRouter()
 
 class PIXRequest(BaseModel):
-    email: Optional[EmailStr] = None
+    email: Optional[str] = None
     name: Optional[str] = None
     cpfCnpj: Optional[str] = None
 
 class CardRequest(BaseModel):
-    email: Optional[EmailStr] = None
+    email: Optional[str] = None
     name: Optional[str] = None
     cpfCnpj: Optional[str] = None
     postalCode: Optional[str] = None
