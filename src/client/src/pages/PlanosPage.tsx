@@ -4,94 +4,138 @@ import { Input } from "@/components/ui/input";
 import { Navbar } from "@/components/landing/Navbar";
 import { Footer } from "@/components/landing/Footer";
 import { Check, MessageCircle, Users, User, Handshake, ArrowRight, Sparkles } from "lucide-react";
+import { useAuth } from "../hooks/useAuth";
+import { useNavigate } from "react-router-dom";
 
 const WHATSAPP_NUMBER = "5591989321598"; // ajuste conforme necessário
 const waLink = (msg: string) =>
   `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
 
 export default function PlanosPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSubscribe = async () => {
+    navigate('/checkout');
+  };
+
   return (
-    <div className="min-h-screen bg-background text-foreground landing-page-root">
+    <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="pt-28 pb-20">
-        <section className="max-w-7xl mx-auto px-6 text-center space-y-6 mb-16">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary/30 bg-primary/5 text-sm text-primary backdrop-blur-sm">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Planos &amp; Contratação</span>
-          </div>
-          <h1 className="font-display text-4xl md:text-6xl font-bold tracking-tight">
-            Escolha o plano ideal e <span className="text-gradient">fale com nosso time</span>
+      <main className="container-page py-20">
+        {/* Header Section */}
+        <div className="text-center mb-16 max-w-3xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <h1 className="font-display text-4xl md:text-5xl font-bold mb-6 text-gradient">
+            Escolha seu Nível de Operação
           </h1>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            A contratação é feita diretamente com nossa equipe. Selecione o plano, envie mensagem
-            no WhatsApp ou preencha o formulário — entramos em contato rapidamente.
+          <p className="text-muted-foreground text-lg">
+            Do iniciante ao profissional, temos as ferramentas que você precisa para dominar o mercado financeiro.
           </p>
-        </section>
+        </div>
 
-        <section className="max-w-7xl mx-auto px-6 grid md:grid-cols-3 gap-6 mb-20">
+        {/* Pricing Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-24">
+          {/* Plano Free */}
           <PlanCard
-            icon={<User className="h-6 w-6" />}
-            tag="Trader Individual"
-            title="Para o trader que quer disciplina e evolução"
-            highlight
+            icon={<User />}
+            tag="Iniciante"
+            title="TT Free"
             features={[
-              "Diário operacional de alta precisão",
-              "IA Mentor com SMC/ICT, Wyckoff, Elliot e Gestão de Risco",
-              "Sistema de controle de disciplina integrado",
-              "Acesso completo à Biblioteca para Estudos",
-              "Métricas e análises comportamentais",
+              "Diário de Trades Básico",
+              "Histórico de 30 dias",
+              "Relatórios de Performance",
+              "Comunidade Aberta",
             ]}
-            ctaLabel="Quero contratar"
-            waMessage="Olá! Tenho interesse no plano Trader Individual do TT Trading Terminal."
+            ctaLabel="Começar Grátis"
+            waMessage="Olá! Quero ativar meu plano gratuito do TT Terminal."
           />
 
+          {/* Plano Pro */}
           <PlanCard
-            icon={<Users className="h-6 w-6" />}
-            tag="Mentor de Traders"
-            title="Para mentores que querem escalar sua comunidade"
+            icon={<Sparkles />}
+            tag="Mais Popular"
+            title="TT Pro"
             highlight
+            priceLabel="R$ 97 / mês"
             features={[
-              "Sistema White Label para sua comunidade",
-              "Mentoria integrada à Biblioteca de Estudos",
-              "IA Mentor treinada com sua metodologia",
-              "Acesso direto ao dashboard de cada aluno",
-              "Compartilhamento de trades e setups didáticos",
+              "IA Mentor Ilimitado",
+              "MFE / MAE Completo",
+              "Módulo Hodler Avançado",
+              "Análise de Risco em Tempo Real",
+              "Exportação de Dados",
+              "Suporte Prioritário",
             ]}
-            ctaLabel="Quero contratar"
-            waMessage="Olá! Sou mentor e tenho interesse no plano Mentor de Traders do TT Trading Terminal."
+            ctaLabel="Quero Contratar"
+            onSubscribe={handleSubscribe}
           />
 
+          {/* Plano Mentor */}
           <PlanCard
-            icon={<Handshake className="h-6 w-6" />}
-            tag="Cooparticipativo"
-            title="Modelo flexível para mentor + comunidade"
-            highlight
+            icon={<Handshake />}
+            tag="Educacional"
+            title="TT Mentor"
             features={[
-              "Mentor contrata e disponibiliza ao grupo",
-              "Valor adicional definido pelo mentor",
-              "Sem preço fixo — condições sob consulta",
-              "Ideal para comunidades de qualquer tamanho",
-              "Atendimento consultivo personalizado",
+              "Gestão de Alunos Ilimitada",
+              "Acompanhamento em Tempo Real",
+              "Customização de Regras",
+              "Área de Membros Própria",
+              "White Label (Opcional)",
+              "Suporte Estratégico",
             ]}
-            priceLabel="Sob consulta"
-            ctaLabel="Quero contratar"
-            waMessage="Olá! Tenho interesse no plano Cooparticipativo do TT Trading Terminal e gostaria de mais informações."
+            ctaLabel="Falar com Especialista"
+            waMessage="Olá! Gostaria de informações sobre o plano para Mentores."
           />
-        </section>
+        </div>
 
-        <section className="max-w-3xl mx-auto px-6">
-          <div className="rounded-3xl bg-gradient-card border border-primary/30 p-8 md:p-12 shadow-glow">
-            <div className="text-center space-y-3 mb-8">
-              <h2 className="font-display text-3xl md:text-4xl font-bold tracking-tight">
-                Prefere que <span className="text-gradient">a gente te ligue</span>?
-              </h2>
-              <p className="text-muted-foreground">
-                Deixe seus dados — nossa equipe de contratação entra em contato.
-              </p>
-            </div>
-            <ContactForm />
+        {/* Social Proof / Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 py-16 border-y border-border/40">
+          <div className="text-center">
+            <div className="text-3xl font-display font-bold text-primary mb-1">2.000+</div>
+            <div className="text-sm text-muted-foreground uppercase tracking-widest">Traders Ativos</div>
           </div>
-        </section>
+          <div className="text-center border-x border-border/40">
+            <div className="text-3xl font-display font-bold text-primary mb-1">R$ 50M+</div>
+            <div className="text-sm text-muted-foreground uppercase tracking-widest">Volume Analisado</div>
+          </div>
+          <div className="text-center">
+            <div className="text-3xl font-display font-bold text-primary mb-1">98%</div>
+            <div className="text-sm text-muted-foreground uppercase tracking-widest">Satisfação</div>
+          </div>
+        </div>
+
+        {/* Custom Section */}
+        <div className="mt-24 bg-gradient-card rounded-3xl p-12 md:p-16 border border-border/60 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 blur-3xl rounded-full -mr-32 -mt-32 group-hover:bg-primary/20 transition-smooth" />
+          
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center relative z-10">
+            <div>
+              <h2 className="font-display text-3xl md:text-4xl font-bold mb-6">
+                Precisa de uma solução corporativa?
+              </h2>
+              <p className="text-muted-foreground text-lg mb-8">
+                Desenvolvemos ferramentas personalizadas para corretoras, mesas proprietárias e fundos de investimento.
+              </p>
+              <div className="space-y-4">
+                {[
+                  "Integração via API",
+                  "Métricas customizadas",
+                  "Gestão de múltiplos traders",
+                  "Infraestrutura dedicada",
+                ].map((item) => (
+                  <div key={item} className="flex items-center gap-3">
+                    <div className="h-5 w-5 rounded-full bg-primary/20 flex items-center justify-center">
+                      <Check className="h-3 w-3 text-primary" />
+                    </div>
+                    <span className="font-semibold text-sm">{item}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="bg-background/40 backdrop-blur-xl p-8 rounded-2xl border border-border/40">
+              <ContactForm />
+            </div>
+          </div>
+        </div>
       </main>
       <Footer />
     </div>
@@ -107,15 +151,19 @@ function PlanCard({
   waMessage,
   priceLabel,
   highlight,
+  onSubscribe,
+  isLoading,
 }: {
   icon: React.ReactNode;
   tag: string;
   title: string;
   features: string[];
   ctaLabel: string;
-  waMessage: string;
+  waMessage?: string;
   priceLabel?: string;
   highlight?: boolean;
+  onSubscribe?: () => void;
+  isLoading?: boolean;
 }) {
   return (
     <div
@@ -142,12 +190,25 @@ function PlanCard({
           </li>
         ))}
       </ul>
-      <a href={waLink(waMessage)} target="_blank" rel="noopener noreferrer">
-        <Button variant={highlight ? "hero" : "glass"} size="lg" className="w-full">
-          <MessageCircle className="h-4 w-4" />
+      {onSubscribe ? (
+        <Button 
+          variant={highlight ? "hero" : "glass"} 
+          size="lg" 
+          className="w-full gap-2"
+          onClick={onSubscribe}
+          disabled={isLoading}
+        >
+          {isLoading ? <span className="animate-spin mr-2">◌</span> : <Sparkles className="h-4 w-4" />}
           {ctaLabel}
         </Button>
-      </a>
+      ) : (
+        <a href={waLink(waMessage || "")} target="_blank" rel="noopener noreferrer">
+          <Button variant={highlight ? "hero" : "glass"} size="lg" className="w-full">
+            <MessageCircle className="h-4 w-4" />
+            {ctaLabel}
+          </Button>
+        </a>
+      )}
     </div>
   );
 }

@@ -24,4 +24,19 @@ class Settings:
     VECTOR_STORE_PATH: str = "vector_store"
     KNOWLEDGE_DIR: str = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))), "openAPI's")
 
+    # Asaas
+    ENVIRONMENT: str = os.getenv("ENVIRONMENT", "production").lower()
+    
+    @property
+    def ASAAS_API_KEY(self) -> str:
+        if self.ENVIRONMENT == "sandbox":
+            return os.getenv("ASAAS_API_KEY_SANDBOX")
+        return os.getenv("ASAAS_API_KEY_PROD")
+
+    @property
+    def ASAAS_URL(self) -> str:
+        if self.ENVIRONMENT == "sandbox":
+            return "https://sandbox.asaas.com/api/v3"
+        return "https://www.asaas.com/api/v3"
+
 settings = Settings()

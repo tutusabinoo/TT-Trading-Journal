@@ -33,6 +33,7 @@ from app.api.v1.endpoints.reports import router as reports_router
 from app.api.v1.endpoints.config import router as config_router
 from app.api.v1.endpoints.macro import router as macro_router
 from app.api.v1.endpoints.library import router as library_router
+from app.api.v1.endpoints.payments import router as payments_router
 
 # Set all CORS enabled origins
 app.add_middleware(
@@ -52,6 +53,7 @@ app.include_router(reports_router, prefix="/api/v1/reports", tags=["reports"])
 app.include_router(config_router, prefix="/api/v1/config", tags=["config"])
 app.include_router(macro_router, prefix="/api/v1/macro", tags=["macro"])
 app.include_router(library_router, prefix="/api/v1/library", tags=["library"])
+app.include_router(payments_router, prefix="/api/v1/payments", tags=["payments"])
 
 
 
