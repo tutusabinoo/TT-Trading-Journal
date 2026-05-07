@@ -14,17 +14,18 @@ class PaymentService:
 
     @staticmethod
     def create_customer(user_id: str, email: str, name: str = "", cpfCnpj: str = ""):
+        # 1. Verificar se já temos o ID salvo no nosso banco (Firestore)
         config = get_user_config(user_id)
         customer_id = config.get("asaas_customer_id") if config else None
         
         if customer_id:
-            # Se já temos o cliente mas recebemos um CPF agora, vamos atualizar no Asaas
+            # Atualizar CPF/CNPJ se necessário
             if cpfCnpj:
-                logging.info(f"Atualizando CPF/CNPJ do cliente {customer_id} no Asaas.")
+                logging.info(f"Atualizando dados do cliente {customer_id} no Asaas.")
                 requests.post(f"{settings.ASAAS_URL}/customers/{customer_id}", json={"cpfCnpj": cpfCnpj}, headers=PaymentService._get_headers())
             return customer_id
         
-        # Create in Asaas
+        # 2. Tentar criar no Asaas
         payload = {
             "name": name or email,
             "email": email,
@@ -32,14 +33,35 @@ class PaymentService:
             "cpfCnpj": cpfCnpj
         }
         
+        logging.info(f"Tentando criar cliente no Asaas: {email}")
         response = requests.post(f"{settings.ASAAS_URL}/customers", json=payload, headers=PaymentService._get_headers())
+        
         if response.status_code == 200:
             customer_data = response.json()
             customer_id = customer_data.get("id")
+            # Salvar no nosso banco para futuras cobranças
             save_user_config(user_id, {"asaas_customer_id": customer_id})
             return customer_id
-        else:
-            raise Exception(f"Erro ao criar cliente no Asaas: {response.text}")
+        
+        # 3. Se deu erro, verificar se é porque o cliente JÁ EXISTE (email duplicado)
+        if response.status_code == 400:
+            try:
+                error_msg = response.json().get("errors", [{}])[0].get("description", "")
+                if "já existe" in error_msg.lower() or "duplicado" in error_msg.lower():
+                    logging.info(f"Cliente {email} já existe no Asaas. Buscando ID...")
+                    # Buscar cliente pelo email
+                    search_res = requests.get(f"{settings.ASAAS_URL}/customers?email={email}", headers=PaymentService._get_headers())
+                    if search_res.status_code == 200:
+                        data = search_res.json().get("data", [])
+                        if data:
+                            customer_id = data[0].get("id")
+                            # Salvar o ID encontrado para evitar buscas futuras
+                            save_user_config(user_id, {"asaas_customer_id": customer_id})
+                            return customer_id
+            except:
+                pass
+
+        raise Exception(f"Erro ao criar/recuperar cliente no Asaas: {response.text}")
 
     @staticmethod
     def create_pix_payment(user_id: str, customer_id: str, amount: float):

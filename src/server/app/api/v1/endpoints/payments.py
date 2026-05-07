@@ -42,6 +42,7 @@ async def create_pix(
             user_id = current_user.get("uid")
             email = current_user.get("email")
             name = current_user.get("name", email)
+            cpfCnpj = (req.cpfCnpj if req else "") or ""
             logging.info(f"Gerando PIX para usuário LOGADO: {email} (UID: {user_id})")
         elif req and req.email:
             user_id = req.email  # Fallback: usa o email como referência externa
