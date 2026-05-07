@@ -1,6 +1,7 @@
 from app.services.firebase_service import db
 from google.cloud.firestore_v1.base_query import FieldFilter
 from app.services.price_service import get_crypto_price
+from typing import Optional
 
 def get_hodler_portfolio(user_id: str, days: Optional[int] = None):
     # 1. Fetch Configs (Alvo Ideal)
