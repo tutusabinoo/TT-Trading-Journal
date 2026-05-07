@@ -4,7 +4,8 @@ from app.services.firebase_service import (
     get_user_config, 
     save_user_config,
     create_user_invite,
-    send_password_reset_email
+    send_password_reset_email,
+    generate_invite_link
 )
 from app.core.auth import get_current_user_optional
 from datetime import datetime, timezone
@@ -151,6 +152,10 @@ async def asaas_webhook(request: Request):
                     
                     # Dispara o e-mail de primeiro acesso (via reset password)
                     send_password_reset_email(user_id)
+                    
+                    # Log de depuração para validação imediata (Sandbox)
+                    invite_link = generate_invite_link(user_id)
+                    print(f"DEBUG: Link de convite gerado para {user_id}: {invite_link}")
                     logging.info(f"Convite enviado com sucesso para {user_id}.")
                 except Exception as invite_err:
                     # Se o erro for que o usuário já existe, não tem problema, apenas prosseguimos para liberar o premium
