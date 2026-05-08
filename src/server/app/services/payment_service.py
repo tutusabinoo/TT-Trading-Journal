@@ -104,10 +104,12 @@ class PaymentService:
         if response.status_code == 200:
             return response.json()
         else:
+            print(f'ERRO DETALHADO ASAAS (Status {response.status_code}): {response.text}')
             error_detail = response.text
             try:
                 error_detail = response.json().get("errors", [{}])[0].get("description", response.text)
             except: pass
+            logging.error(f"Erro ao criar pagamento PIX no Asaas: {error_detail}")
             raise Exception(f"Erro ao criar pagamento PIX no Asaas: {error_detail}")
 
     @staticmethod
