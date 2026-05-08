@@ -55,7 +55,11 @@ async def create_pix(
 
         # 1. Criar ou recuperar cliente no Asaas
         customer_id = payment_service.create_customer(user_id, email, name, cpfCnpj)
+        print(f"DEBUG: Customer ID final (PIX): {customer_id}")
         
+        if not customer_id:
+            raise HTTPException(status_code=400, detail="Falha ao obter ID do cliente no Asaas.")
+            
         # 2. Criar cobrança PIX (Valor fixo para o Plano Pro: R$ 97,00)
         payment = payment_service.create_pix_payment(user_id, customer_id, 97.00)
         payment_id = payment.get("id")
@@ -97,7 +101,11 @@ async def create_card(
 
         # 1. Criar ou recuperar cliente no Asaas
         customer_id = payment_service.create_customer(user_id, email, name, req.cpfCnpj)
-        
+        print(f"DEBUG: Customer ID final (CARD): {customer_id}")
+
+        if not customer_id:
+            raise HTTPException(status_code=400, detail="Falha ao obter ID do cliente no Asaas.")
+            
         # 2. Dados de faturamento do dono do cartão
         holder_info = {
             "name": name,

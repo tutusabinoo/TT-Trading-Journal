@@ -46,7 +46,8 @@ class PaymentService:
         # 3. Se deu erro, verificar se é porque o cliente JÁ EXISTE (email duplicado)
         if response.status_code == 400:
             try:
-                error_msg = response.json().get("errors", [{}])[0].get("description", "")
+                res_data = response.json()
+                error_msg = res_data.get("errors", [{}])[0].get("description", "")
                 if "já existe" in error_msg.lower() or "duplicado" in error_msg.lower():
                     logging.info(f"Cliente {email} já existe no Asaas. Buscando ID...")
                     # Buscar cliente pelo email
@@ -55,13 +56,21 @@ class PaymentService:
                         data = search_res.json().get("data", [])
                         if data:
                             customer_id = data[0].get("id")
-                            # Salvar o ID encontrado para evitar buscas futuras
-                            save_user_config(user_id, {"asaas_customer_id": customer_id})
-                            return customer_id
-            except:
-                pass
-
-        raise Exception(f"Erro ao criar/recuperar cliente no Asaas: {response.text}")
+                            if customer_id:
+                                # Salvar o ID encontrado para evitar buscas futuras
+                                save_user_config(user_id, {"asaas_customer_id": customer_id})
+                                return customer_id
+                    
+                    logging.error(f"Cliente reportado como existente, mas busca por email falhou: {search_res.text}")
+            except Exception as e:
+                logging.error(f"Erro ao tentar recuperar cliente existente: {str(e)}")
+        
+        error_detail = response.text
+        try:
+            error_detail = response.json().get("errors", [{}])[0].get("description", response.text)
+        except: pass
+        
+        raise Exception(f"Falha ao obter ID do cliente no Asaas: {error_detail}")
 
     @staticmethod
     def create_pix_payment(user_id: str, customer_id: str, amount: float):
