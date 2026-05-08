@@ -57,6 +57,14 @@ class PaymentService:
                         if data:
                             customer_id = data[0].get("id")
                             if customer_id:
+                                # Tenta atualizar o CPF/CNPJ se tivermos um novo, para garantir que a cobrança não falhe
+                                if cpfCnpj:
+                                    try:
+                                        logging.info(f"Atualizando CPF do cliente existente {customer_id}")
+                                        requests.post(f"{settings.ASAAS_URL}/customers/{customer_id}", json={"cpfCnpj": cpfCnpj}, headers=PaymentService._get_headers())
+                                    except Exception as update_err:
+                                        logging.error(f"Falha ao atualizar CPF do cliente existente: {str(update_err)}")
+
                                 # Salvar o ID encontrado para evitar buscas futuras
                                 save_user_config(user_id, {"asaas_customer_id": customer_id})
                                 return customer_id
