@@ -99,18 +99,23 @@ class PaymentService:
             "description": "Assinatura TT Terminal - Plano Pro"
         }
         
-        logging.info(f"Enviando solicitação de PIX para Asaas: {payload}")
+        logging.info(f"DEBUG: Payload enviado para Asaas (PIX): {payload}")
         response = requests.post(f"{settings.ASAAS_URL}/payments", json=payload, headers=PaymentService._get_headers())
         
         # Log da resposta bruta para depuração
         try:
             res_json = response.json()
             logging.info(f"Resposta bruta Asaas (Criação de PIX): {res_json}")
+            if response.status_code == 200:
+                print(f"DEBUG: Cobrança confirmada no Asaas. ID: {res_json.get('id')}, BillingType: {res_json.get('billingType')}")
         except:
             logging.error(f"Não foi possível parsear a resposta do Asaas: {response.text}")
 
         if response.status_code == 200:
-            return response.json()
+            actual_type = res_json.get("billingType")
+            if actual_type != "PIX":
+                logging.error(f"ERRO CRÍTICO: Cobrança {res_json.get('id')} criada como {actual_type}, mas esperávamos PIX!")
+            return res_json
         else:
             print(f'ERRO DETALHADO ASAAS (Status {response.status_code}): {response.text}')
             error_detail = response.text
