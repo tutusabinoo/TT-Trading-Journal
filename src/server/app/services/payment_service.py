@@ -13,20 +13,23 @@ class PaymentService:
         }
 
     @staticmethod
-    def create_customer(user_id: str, email: str, name: str = "", cpfCnpj: str = ""):
+    def create_customer(user_id: str, email: str, name: str = "", cpfCnpj: str = "", force_new: bool = False):
         # 1. Verificar se já temos o ID salvo no nosso banco (Firestore)
-        config = get_user_config(user_id)
-        customer_id = None
-        if config:
-            customer_id = config.get("asaas_customer_id")
-        
-        if customer_id:
-            print(f'DEBUG: Customer ID recuperado de [FIRESTORE]: {customer_id}')
-            # Atualizar CPF/CNPJ se necessário
-            if cpfCnpj:
-                logging.info(f"Atualizando dados do cliente {customer_id} no Asaas.")
-                requests.post(f"{settings.ASAAS_URL}/customers/{customer_id}", json={"cpfCnpj": cpfCnpj}, headers=PaymentService._get_headers())
-            return customer_id
+        if not force_new:
+            config = get_user_config(user_id)
+            customer_id = None
+            if config:
+                customer_id = config.get("asaas_customer_id")
+            
+            if customer_id:
+                print(f'DEBUG: Customer ID recuperado de [FIRESTORE]: {customer_id}')
+                # Atualizar CPF/CNPJ se necessário
+                if cpfCnpj:
+                    logging.info(f"Atualizando dados do cliente {customer_id} no Asaas.")
+                    requests.post(f"{settings.ASAAS_URL}/customers/{customer_id}", json={"cpfCnpj": cpfCnpj}, headers=PaymentService._get_headers())
+                return customer_id
+        else:
+            logging.warning(f"AUTO-CORREÇÃO: Forçando criação de novo cliente para {email} (ID anterior era inválido).")
         
         # 2. Tentar criar no Asaas
         payload = {
@@ -86,7 +89,7 @@ class PaymentService:
         raise Exception(f"Falha ao obter ID do cliente no Asaas: {error_detail}")
 
     @staticmethod
-    def create_pix_payment(user_id: str, customer_id: str, amount: float):
+    def create_pix_payment(user_id: str, customer_id: str, amount: float, email: str = None, name: str = None, cpfCnpj: str = None):
         payload = {
             "customer": customer_id,
             "billingType": "PIX",
@@ -112,8 +115,24 @@ class PaymentService:
             print(f'ERRO DETALHADO ASAAS (Status {response.status_code}): {response.text}')
             error_detail = response.text
             try:
-                error_detail = response.json().get("errors", [{}])[0].get("description", response.text)
-            except: pass
+                res_data = response.json()
+                errors = res_data.get("errors", [{}])
+                error_code = errors[0].get("code", "")
+                error_detail = errors[0].get("description", response.text)
+                
+                # Lógica de Auto-Correção: Se o cliente for inválido/inexistente
+                if "invalid_customer" in error_code or "cliente inexistente" in error_detail.lower() or "customer inválido" in error_detail.lower():
+                    logging.warning(f"ID {customer_id} rejeitado pelo Asaas. Limpando banco e tentando novo cadastro.")
+                    # 1. Limpa o ID inválido do Firestore
+                    save_user_config(user_id, {"asaas_customer_id": None})
+                    # 2. Cria um novo cliente forçado
+                    if email:
+                        new_id = PaymentService.create_customer(user_id, email, name, cpfCnpj, force_new=True)
+                        # 3. Tenta gerar o pagamento novamente com o novo ID
+                        return PaymentService.create_pix_payment(user_id, new_id, amount, email, name, cpfCnpj)
+            except Exception as e:
+                logging.error(f"Falha na auto-correção de pagamento: {str(e)}")
+
             logging.error(f"Erro ao criar pagamento PIX no Asaas: {error_detail}")
             raise Exception(f"Erro ao criar pagamento PIX no Asaas: {error_detail}")
 
@@ -158,11 +177,31 @@ class PaymentService:
         if response.status_code == 200:
             return response.json()
         else:
+            print(f'ERRO DETALHADO ASAAS (Status {response.status_code}): {response.text}')
             error_detail = response.text
             try:
-                error_detail = response.json().get("errors", [{}])[0].get("description", response.text)
-            except: pass
-            raise Exception(f"Erro ao processar cartão no Asaas: {error_detail}")
+                res_data = response.json()
+                errors = res_data.get("errors", [{}])
+                error_code = errors[0].get("code", "")
+                error_detail = errors[0].get("description", response.text)
+                
+                # Lógica de Auto-Correção
+                if "invalid_customer" in error_code or "cliente inexistente" in error_detail.lower() or "customer inválido" in error_detail.lower():
+                    logging.warning(f"ID {customer_id} rejeitado pelo Asaas (Cartão). Limpando banco e tentando novo cadastro.")
+                    save_user_config(user_id, {"asaas_customer_id": None})
+                    
+                    email = holder_info.get("email")
+                    name = holder_info.get("name")
+                    cpfCnpj = holder_info.get("cpfCnpj")
+                    
+                    if email:
+                        new_id = PaymentService.create_customer(user_id, email, name, cpfCnpj, force_new=True)
+                        return PaymentService.create_card_payment(user_id, new_id, amount, card_data, holder_info)
+            except Exception as e:
+                logging.error(f"Falha na auto-correção de pagamento cartão: {str(e)}")
+
+            logging.error(f"Erro ao criar pagamento Cartão no Asaas: {error_detail}")
+            raise Exception(f"Erro ao criar pagamento Cartão no Asaas: {error_detail}")
 
     @staticmethod
     def get_pix_qrcode(payment_id: str):

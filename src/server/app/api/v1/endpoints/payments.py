@@ -61,7 +61,7 @@ async def create_pix(
             raise HTTPException(status_code=400, detail="Falha ao obter ID do cliente no Asaas.")
             
         # 2. Criar cobrança PIX (Valor fixo para o Plano Pro: R$ 97,00)
-        payment = payment_service.create_pix_payment(user_id, customer_id, 97.00)
+        payment = payment_service.create_pix_payment(user_id, customer_id, 97.00, email, name, cpfCnpj)
         payment_id = payment.get("id")
         
         # 3. Gerar QR Code e Payload
