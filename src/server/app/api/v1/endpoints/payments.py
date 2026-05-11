@@ -55,7 +55,7 @@ async def create_pix(
 
         # 1. Criar ou recuperar cliente no Asaas
         customer_id = payment_service.create_customer(user_id, email, name, cpfCnpj)
-        print(f"DEBUG: Customer ID final (PIX): {customer_id}")
+        print(f"DEBUG: Customer ID final para cobrança: {customer_id}")
         
         if not customer_id:
             raise HTTPException(status_code=400, detail="Falha ao obter ID do cliente no Asaas.")

@@ -16,9 +16,12 @@ class PaymentService:
     def create_customer(user_id: str, email: str, name: str = "", cpfCnpj: str = ""):
         # 1. Verificar se já temos o ID salvo no nosso banco (Firestore)
         config = get_user_config(user_id)
-        customer_id = config.get("asaas_customer_id") if config else None
+        customer_id = None
+        if config:
+            customer_id = config.get("asaas_customer_id")
         
         if customer_id:
+            print(f'DEBUG: Customer ID recuperado de [FIRESTORE]: {customer_id}')
             # Atualizar CPF/CNPJ se necessário
             if cpfCnpj:
                 logging.info(f"Atualizando dados do cliente {customer_id} no Asaas.")
@@ -39,6 +42,7 @@ class PaymentService:
         if response.status_code == 200:
             customer_data = response.json()
             customer_id = customer_data.get("id")
+            print(f'DEBUG: Customer ID recuperado de [API_ASAAS_CRIACAO]: {customer_id}')
             # Salvar no nosso banco para futuras cobranças
             save_user_config(user_id, {"asaas_customer_id": customer_id})
             return customer_id
@@ -57,6 +61,7 @@ class PaymentService:
                         if data:
                             customer_id = data[0].get("id")
                             if customer_id:
+                                print(f'DEBUG: Customer ID recuperado de [API_ASAAS_BUSCA]: {customer_id}')
                                 # Tenta atualizar o CPF/CNPJ se tivermos um novo, para garantir que a cobrança não falhe
                                 if cpfCnpj:
                                     try:
