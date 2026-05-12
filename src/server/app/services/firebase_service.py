@@ -80,7 +80,19 @@ def create_user_invite(email: str, nome: str = ""):
 
 def send_password_reset_email(email: str):
     print(f"DEBUG FIREBASE: Solicitando envio de e-mail de reset de senha para {email}...")
-    auth.send_password_reset_email(email)
+    try:
+        # Verificando transporte (API KEY)
+        if not settings.FIREBASE_API_KEY:
+            print("ERRO TRANSPORTE: FIREBASE_API_KEY nao encontrada no config.py!")
+            return
+        
+        response = auth.send_password_reset_email(email)
+        print(f"DEBUG FIREBASE: Resposta do Client SDK (Google): {response}")
+        return response
+    except Exception as e:
+        print(f"ERRO CRITICO TRANSPORTE: Falha ao solicitar e-mail ao Google: {str(e)}")
+        # Se houver erro de API Key invalida ou SMTP nao configurado, aparecera aqui
+        raise e
 
 def generate_invite_link(email: str):
     """Gera um link de convite (reset de senha) manualmente para depuração."""

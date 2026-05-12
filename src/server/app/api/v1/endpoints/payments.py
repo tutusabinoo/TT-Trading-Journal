@@ -147,33 +147,41 @@ async def asaas_webhook(request: Request):
         logging.info(f"Webhook Asaas recebido: Evento={event}, UserID={user_id}")
         
         if event in ["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"] and user_id:
+            logging.info(f"Fase 1: Evento de pagamento confirmado identificado para {user_id}")
+            
             # 1. Automação de Convites para Visitantes (Guest Checkout)
-            # Se o externalReference (user_id) contiver '@', tratamos como email de convidado
             is_guest = "@" in user_id
+            logging.info(f"Fase 1: Verificação de tipo de usuário - is_guest={is_guest}")
             
             if is_guest:
-                logging.info(f"Pagamento de VISITANTE confirmado ({user_id}). Iniciando automação de convite...")
+                logging.info(f"Fase 1: Iniciando fluxo de automação para convidado {user_id}")
                 try:
                     # Tenta criar o convite (pré-cadastro no Firebase)
-                    # O Asaas retorna o nome do cliente no campo 'customerName' (se disponível)
                     name = payment.get("customerName", "Trader Pro")
+                    logging.info(f"Fase 1: Tentando criar convite (create_user_invite) para {user_id} ({name})")
                     create_user_invite(user_id, name)
+                    logging.info("Fase 1: Usuário criado com sucesso no Firebase Auth.")
                     
                     # Dispara o e-mail de primeiro acesso (via reset password)
+                    logging.info(f"Fase 1: Solicitando disparo de e-mail de reset via Client SDK para {user_id}")
                     send_password_reset_email(user_id)
+                    logging.info("Fase 1: Solicitação de e-mail concluída (verificar logs do firebase_service para resposta da API).")
                     
                     # Log de depuração para validação imediata (Sandbox)
                     invite_link = generate_invite_link(user_id)
-                    print(f"DEBUG: Link de convite gerado para {user_id}: {invite_link}")
+                    print(f"DEBUG FINAL (VPS): Link de recuperação para {user_id}: {invite_link}")
                     logging.info(f"Convite enviado com sucesso para {user_id}.")
                 except Exception as invite_err:
-                    # Se o erro for que o usuário já existe, não tem problema, apenas prosseguimos para liberar o premium
-                    if "already exists" in str(invite_err).lower():
-                        logging.info(f"Usuário {user_id} já possui cadastro. Ignorando criação de convite.")
+                    err_msg = str(invite_err).lower()
+                    if "already exists" in err_msg:
+                        logging.info(f"Fase 1: Usuário {user_id} já possui cadastro. Ignorando criação/convite.")
                     else:
-                        logging.error(f"Erro ao gerar convite automático: {str(invite_err)}")
+                        logging.error(f"Fase 1: Erro CRÍTICO no fluxo de convite: {str(invite_err)}")
+            else:
+                logging.info(f"Fase 1: Usuário {user_id} identificado como CLIENTE CADASTRADO (UID). Pulando fluxo de convite/email.")
 
             # 2. Liberação do Acesso Premium
+            logging.info(f"Fase 2: Atualizando Firestore (is_premium=True) para {user_id}")
             update_data = {
                 "is_premium": True,
                 "subscription_date": datetime.now(timezone.utc).isoformat(),
@@ -183,7 +191,7 @@ async def asaas_webhook(request: Request):
             }
             
             save_user_config(user_id, update_data)
-            logging.info(f"Status PREMIUM ativado para {user_id}.")
+            logging.info(f"Fase 2: Firestore atualizado com sucesso para {user_id}.")
             return {"status": "success"}
             
         return {"status": "ignored"}
