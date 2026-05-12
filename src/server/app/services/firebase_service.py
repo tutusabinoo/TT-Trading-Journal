@@ -70,6 +70,7 @@ def create_user_invite(email: str, nome: str = ""):
         email=email,
         password=senha_provisoria
     )
+    print(f"DEBUG FIREBASE: Usuario criado via convite: {email} (UID: {user_record.uid})")
     db.collection("users_config").document(user_record.uid).set({
         "email": email,
         "nome": nome,
@@ -78,11 +79,14 @@ def create_user_invite(email: str, nome: str = ""):
     return user_record
 
 def send_password_reset_email(email: str):
+    print(f"DEBUG FIREBASE: Solicitando envio de e-mail de reset de senha para {email}...")
     auth.send_password_reset_email(email)
 
 def generate_invite_link(email: str):
     """Gera um link de convite (reset de senha) manualmente para depuração."""
-    return admin_auth.generate_password_reset_link(email)
+    link = admin_auth.generate_password_reset_link(email)
+    print(f"DEBUG FIREBASE: Link de convite manual gerado para {email}: {link}")
+    return link
 
 def save_sub_account(user_id, account_dict):
     # Salva na coleção principal com user_id (Padrão Streamlit legidado)
