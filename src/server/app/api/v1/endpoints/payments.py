@@ -60,8 +60,17 @@ async def create_pix(
         if not customer_id:
             raise HTTPException(status_code=400, detail="Falha ao obter ID do cliente no Asaas.")
             
-        # 2. Criar cobrança PIX (Valor fixo para o Plano Pro: R$ 97,00)
-        payment = payment_service.create_pix_payment(user_id, customer_id, 97.00, email, name, cpfCnpj)
+        # 2. Definir Preço e Descrição por Plano
+        plan_type = req.plan if hasattr(req, 'plan') else payload.get("plan", "individual")
+        if plan_type == "mentor":
+            amount = 500.00
+            plan_name = "Plano Mentor"
+        else:
+            amount = 50.00
+            plan_name = "Plano Individual"
+            
+        # 3. Criar cobrança PIX
+        payment = payment_service.create_pix_payment(user_id, customer_id, amount, email, name, cpfCnpj, plan_name=plan_name)
         payment_id = payment.get("id")
         
         # 3. Gerar QR Code e Payload
@@ -71,7 +80,8 @@ async def create_pix(
             "payment_id": payment_id,
             "encodedImage": qr_data.get("encodedImage"),
             "payload": qr_data.get("payload"),
-            "amount": 97.00,
+            "amount": amount,
+            "plan_name": plan_name,
             "status": payment.get("status"),
             "customer_id": customer_id
         }
@@ -106,28 +116,35 @@ async def create_card(
         if not customer_id:
             raise HTTPException(status_code=400, detail="Falha ao obter ID do cliente no Asaas.")
             
-        # 2. Dados de faturamento do dono do cartão
-        holder_info = {
-            "name": name,
-            "email": email,
-            "cpfCnpj": req.cpfCnpj,
-            "postalCode": req.postalCode,
-            "phone": req.phone
-        }
+        # 2. Definir Preço e Descrição por Plano
+        plan_type = req.plan if hasattr(req, 'plan') else "individual"
+        if plan_type == "mentor":
+            amount = 500.00
+            plan_name = "Plano Mentor"
+        else:
+            amount = 50.00
+            plan_name = "Plano Individual"
         
         # 3. Criar cobrança de Cartão de Crédito
         payment = payment_service.create_card_payment(
             user_id=user_id,
             customer_id=customer_id,
-            amount=97.00,
+            amount=amount,
             card_data=req.card,
-            holder_info=holder_info
+            holder_info={
+                "name": name,
+                "email": email,
+                "cpfCnpj": req.cpfCnpj,
+                "postalCode": req.postalCode,
+                "phone": req.phone
+            },
+            plan_name=plan_name
         )
         
         return {
             "payment_id": payment.get("id"),
             "status": payment.get("status"),
-            "amount": 97.00
+            "amount": amount
         }
     except Exception as e:
         logging.error(f"Erro no processamento de cartão Asaas: {str(e)}")

@@ -38,6 +38,12 @@ export default function Checkout() {
   const [pixData, setPixData] = useState<{ encodedImage: string; payload: string; amount: number } | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [copied, setCopied] = useState(false);
+  
+  // Detecção de Plano
+  const queryParams = new URLSearchParams(window.location.search);
+  const planType = queryParams.get('plan') || 'individual';
+  const planPrice = planType === 'mentor' ? 500 : 50;
+  const planName = planType === 'mentor' ? 'TT Mentor' : 'TT Individual';
 
   const [guestInfo, setGuestInfo] = useState({ 
     name: user?.displayName || '', 
@@ -66,7 +72,8 @@ export default function Checkout() {
       const payload = { 
         email: guestInfo.email, 
         name: guestInfo.name,
-        cpfCnpj: guestInfo.cpfCnpj 
+        cpfCnpj: guestInfo.cpfCnpj,
+        plan: planType
       };
       
       const response = await fetch('/api/v1/payments/create-pix', {
@@ -106,7 +113,8 @@ export default function Checkout() {
         cpfCnpj: guestInfo.cpfCnpj,
         postalCode: guestInfo.postalCode,
         phone: guestInfo.phone,
-        card: cardData
+        card: cardData,
+        plan: planType
       };
 
       const response = await fetch('/api/v1/payments/create-card', {
@@ -159,7 +167,7 @@ export default function Checkout() {
           </div>
           <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-4">Acesso Liberado!</h1>
           <p className="text-slate-400 mb-8">
-            Sua assinatura do TT Terminal Pro foi ativada. Um email com as instruções de acesso foi enviado para <span className="text-white font-bold">{guestInfo.email}</span>.
+            Sua assinatura do {planName} foi ativada. Um email com as instruções de acesso foi enviado para <span className="text-white font-bold">{guestInfo.email}</span>.
           </p>
           <Button onClick={() => navigate('/dashboard')} variant="hero" className="w-full h-12">
             Entrar no Terminal
@@ -187,7 +195,7 @@ export default function Checkout() {
             <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-500/20">
               <Zap className="w-6 h-6 text-black" />
             </div>
-            <h2 className="text-2xl font-black italic uppercase tracking-tighter">TT Terminal Pro</h2>
+            <h2 className="text-2xl font-black italic uppercase tracking-tighter">{planName}</h2>
           </div>
 
           <div className="space-y-6 mb-12">
@@ -215,7 +223,7 @@ export default function Checkout() {
               <div>
                 <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Total a pagar</p>
                 <div className="flex items-baseline gap-1">
-                  <span className="text-3xl font-black text-white italic tracking-tighter">R$ 97</span>
+                  <span className="text-3xl font-black text-white italic tracking-tighter">R$ {planPrice}</span>
                   <span className="text-slate-500 font-bold">/mês</span>
                 </div>
               </div>
@@ -419,7 +427,7 @@ export default function Checkout() {
                         className="w-full h-14 bg-blue-600 hover:bg-blue-700 text-white font-black uppercase italic tracking-widest shadow-xl shadow-blue-600/20"
                       >
                         {isLoadingPayment ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : <Lock className="h-5 w-5 mr-2" />}
-                        Ativar Plano Pro Agora
+                        Ativar {planName} Agora
                       </Button>
                       
                       <div className="flex items-center justify-center gap-4 py-4 opacity-30 grayscale">

@@ -96,7 +96,7 @@ class PaymentService:
             "value": amount,
             "dueDate": (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d"),
             "externalReference": user_id,
-            "description": "Assinatura TT Terminal - Plano Pro"
+            "description": f"Assinatura TT Terminal - {payload.get('plan_name', 'Plano Pro')}"
         }
         
         logging.info(f"DEBUG: Payload enviado para Asaas (PIX): {payload}")
@@ -152,7 +152,7 @@ class PaymentService:
             "value": amount,
             "dueDate": datetime.now().strftime("%Y-%m-%d"),
             "externalReference": user_id,
-            "description": "Assinatura TT Terminal - Plano Pro",
+            "description": f"Assinatura TT Terminal - {plan_name}",
             "creditCard": {
                 "holderName": card_data.get("holderName"),
                 "number": card_data.get("number"),

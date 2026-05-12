@@ -35,55 +35,58 @@ export default function PlanosPage() {
 
         {/* Pricing Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-24">
-          {/* Plano Free */}
+          {/* Plano Individual */}
           <PlanCard
             icon={<User />}
-            tag="Iniciante"
-            title="TT Free"
+            tag="Individual"
+            title="TT Individual"
+            priceLabel="R$ 50 / mês"
             features={[
-              "Diário de Trades Básico",
-              "Histórico de 30 dias",
-              "Relatórios de Performance",
-              "Comunidade Aberta",
-            ]}
-            ctaLabel="Começar Grátis"
-            waMessage="Olá! Quero ativar meu plano gratuito do TT Terminal."
-          />
-
-          {/* Plano Pro */}
-          <PlanCard
-            icon={<Sparkles />}
-            tag="Mais Popular"
-            title="TT Pro"
-            highlight
-            priceLabel="R$ 97 / mês"
-            features={[
+              "Diário de Trades Completo",
+              "MFE / MAE Analytics",
               "IA Mentor Ilimitado",
-              "MFE / MAE Completo",
-              "Módulo Hodler Avançado",
-              "Análise de Risco em Tempo Real",
+              "Módulo Hodler Básico",
               "Exportação de Dados",
-              "Suporte Prioritário",
             ]}
-            ctaLabel="Quero Contratar"
-            onSubscribe={handleSubscribe}
+            ctaLabel="Quero este plano"
+            onSubscribe={() => navigate('/checkout?plan=individual')}
           />
 
           {/* Plano Mentor */}
           <PlanCard
-            icon={<Handshake />}
-            tag="Educacional"
+            icon={<Sparkles />}
+            tag="Mais Popular"
             title="TT Mentor"
+            highlight
+            priceLabel="R$ 500 / mês"
             features={[
+              "Tudo do Individual",
               "Gestão de Alunos Ilimitada",
+              "Link de Referência / Afiliados",
               "Acompanhamento em Tempo Real",
-              "Customização de Regras",
               "Área de Membros Própria",
-              "White Label (Opcional)",
-              "Suporte Estratégico",
+              "Suporte Estratégico VIP",
+            ]}
+            ctaLabel="Assinar Mentor"
+            onSubscribe={() => navigate('/checkout?plan=mentor')}
+          />
+
+          {/* Plano Whitelabel */}
+          <PlanCard
+            icon={<Handshake />}
+            tag="Institucional"
+            title="TT Whitelabel"
+            priceLabel="Sob Consulta"
+            features={[
+              "Fork Personalizado (Sua Logo)",
+              "Biblioteca Própria",
+              "IA com seu Método",
+              "Domínio Customizado",
+              "Infraestrutura Dedicada",
+              "Treinamento de Equipe",
             ]}
             ctaLabel="Falar com Especialista"
-            waMessage="Olá! Gostaria de informações sobre o plano para Mentores."
+            waMessage="Olá, tenho interesse no Plano Whitelabel do TT Trading Journal."
           />
         </div>
 
