@@ -10,7 +10,7 @@ class Settings:
     FIREBASE_SERVICE_ACCOUNT_PATH: str = os.getenv("FIREBASE_SERVICE_ACCOUNT_PATH", "serviceAccountKey.json")
     
     # Pyrebase (Client SDK)
-    FIREBASE_API_KEY: str = os.getenv("FIREBASE_API_KEY")
+    FIREBASE_API_KEY: str = os.getenv("FIREBASE_WEB_API_KEY") or os.getenv("FIREBASE_API_KEY")
     FIREBASE_AUTH_DOMAIN: str = os.getenv("FIREBASE_AUTH_DOMAIN")
     FIREBASE_PROJECT_ID: str = os.getenv("FIREBASE_PROJECT_ID")
     FIREBASE_STORAGE_BUCKET: str = os.getenv("FIREBASE_STORAGE_BUCKET")
@@ -40,3 +40,11 @@ class Settings:
         return "https://www.asaas.com/api/v3"
 
 settings = Settings()
+
+# Diagnóstico de Inicialização
+if not settings.FIREBASE_API_KEY:
+    print("CRITICAL: FIREBASE_API_KEY (ou FIREBASE_WEB_API_KEY) não encontrada no ambiente!")
+else:
+    # Print parcial para segurança
+    key_prefix = str(settings.FIREBASE_API_KEY)[:6]
+    print(f"INFO: Firebase API Key carregada (Início: {key_prefix}...)")
