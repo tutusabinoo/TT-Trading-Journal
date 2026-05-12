@@ -40,6 +40,7 @@ export default function PlanosPage() {
             icon={<User />}
             tag="Individual"
             title="TT Individual"
+            highlight
             priceLabel="R$ 50 / mês"
             features={[
               "Diário de Trades Completo",
@@ -48,7 +49,7 @@ export default function PlanosPage() {
               "Módulo Hodler Básico",
               "Exportação de Dados",
             ]}
-            ctaLabel="Quero este plano"
+            ctaLabel="Assinar TT Individual"
             onSubscribe={() => navigate('/checkout?plan=individual')}
           />
 
@@ -67,7 +68,7 @@ export default function PlanosPage() {
               "Área de Membros Própria",
               "Suporte Estratégico VIP",
             ]}
-            ctaLabel="Assinar Mentor"
+            ctaLabel="Assinar TT Mentor"
             onSubscribe={() => navigate('/checkout?plan=mentor')}
           />
 
@@ -109,7 +110,7 @@ export default function PlanosPage() {
         {/* Custom Section */}
         <div className="mt-24 bg-gradient-card rounded-3xl p-12 md:p-16 border border-border/60 relative overflow-hidden group">
           <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 blur-3xl rounded-full -mr-32 -mt-32 group-hover:bg-primary/20 transition-smooth" />
-          
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center relative z-10">
             <div>
               <h2 className="font-display text-3xl md:text-4xl font-bold mb-6">
@@ -194,9 +195,9 @@ function PlanCard({
         ))}
       </ul>
       {onSubscribe ? (
-        <Button 
-          variant={highlight ? "hero" : "glass"} 
-          size="lg" 
+        <Button
+          variant={highlight ? "hero" : "glass"}
+          size="lg"
           className="w-full gap-2"
           onClick={onSubscribe}
           disabled={isLoading}
