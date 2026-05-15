@@ -1,4 +1,5 @@
 from fastapi import Depends, HTTPException, status
+from typing import Optional
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from firebase_admin import auth
 import logging
@@ -6,6 +7,7 @@ import logging
 import time
 
 security = HTTPBearer()
+security_optional = HTTPBearer(auto_error=False)
 
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
     token = credentials.credentials
@@ -59,3 +61,18 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
             detail=detail,
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+async def get_current_user_optional(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_optional)):
+    if not credentials:
+        return None
+    try:
+        token = credentials.credentials
+        import ssl
+        import os
+        try:
+            if not os.environ.get('PYTHONHTTPSVERIFY', '') == '1':
+                ssl._create_default_https_context = ssl._create_unverified_context
+        except: pass
+        return auth.verify_id_token(token, clock_skew_seconds=60)
+    except:
+        return None
