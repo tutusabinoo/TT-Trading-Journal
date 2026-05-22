@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
+import { toast } from 'sonner';
 import { useAuth } from '../hooks/useAuth';
 import { useAccounts } from '../contexts/AccountContext';
 import { 
@@ -104,11 +105,11 @@ const Historico = () => {
     if (!editingTrade) return;
 
     try {
-      const risk = editingTrade.valor_risco_r || 100;
-      const pnl = editingTrade.pnl_usd || 0;
-      const rr = risk > 0 ? pnl / risk : 0;
+      const risk = parseFloat(editingTrade.valor_risco_r?.toString() || "100");
+      const pnl = parseFloat(editingTrade.pnl_usd?.toString() || "0");
+      const rr = risk !== 0 ? pnl / risk : 0;
 
-        await api.put(`/trades/${editingTrade.id}`, {
+      const payload = {
         ativo: editingTrade.ativo,
         direcao: editingTrade.direcao,
         resultado_r: rr,
@@ -119,17 +120,20 @@ const Historico = () => {
         sentimento: editingTrade.sentimento,
         erro_comum: editingTrade.erro_comum,
         licao_do_dia: editingTrade.licao_do_dia,
-        mfe: editingTrade.mfe,
-        mae: editingTrade.mae,
+        mfe: parseFloat(editingTrade.mfe?.toString() || "0"),
+        mae: parseFloat(editingTrade.mae?.toString() || "0"),
         session: editingTrade.session,
-        checklist_score: editingTrade.checklist_score,
+        checklist_score: parseInt(editingTrade.checklist_score?.toString() || "0"),
         imagem_url: editingTrade.imagem_url
-      });
+      };
+
+      await api.put(`/trades/${editingTrade.id}`, payload);
+      toast.success("Trade atualizado com sucesso!");
       setIsEditModalOpen(false);
       fetchData();
     } catch (error) {
       console.error("Erro ao atualizar trade:", error);
-      alert("Falha ao salvar alterações.");
+      toast.error("Falha ao salvar alterações.");
     }
   };
 

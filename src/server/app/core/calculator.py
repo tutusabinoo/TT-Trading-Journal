@@ -50,7 +50,7 @@ def _normalize_df(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: float =
             df_norm[col] = df_norm[RESULTADO_R_COL] * valor_risco_usd
     if DATA_COL not in df_norm.columns:
         raise ValueError(f"Coluna obrigatória ausente: {DATA_COL}")
-    df_norm[DATA_COL] = pd.to_datetime(df_norm[DATA_COL])
+    df_norm[DATA_COL] = pd.to_datetime(df_norm[DATA_COL], format='mixed', errors='coerce')
     df_norm = df_norm.sort_values(DATA_COL)
     return df_norm
 
@@ -116,10 +116,10 @@ def get_accumulated_series(df: pd.DataFrame, use_r: bool = True, valor_risco_usd
         return pd.DataFrame(columns=[DATA_COL, "acumulado"])
     df_norm = _normalize_df(df, use_r=use_r, valor_risco_usd=valor_risco_usd)
     col = RESULTADO_R_COL if use_r else RESULTADO_USD_COL
-    df_diario = df_norm.groupby(pd.to_datetime(df_norm[DATA_COL]).dt.date)[col].sum().reset_index()
+    df_diario = df_norm.groupby(pd.to_datetime(df_norm[DATA_COL], format='mixed', errors='coerce').dt.date)[col].sum().reset_index()
     df_diario.columns = [DATA_COL, col]
     df_diario["acumulado"] = df_diario[col].cumsum() + initial_balance
-    anchor_date = pd.to_datetime(start_date).date() if start_date is not None else df_diario[DATA_COL].iloc[0]
+    anchor_date = pd.to_datetime(start_date, format='mixed', errors='coerce').date() if start_date is not None else df_diario[DATA_COL].iloc[0]
     initial_row = pd.DataFrame([{DATA_COL: anchor_date, col: 0, "acumulado": initial_balance}])
     res = pd.concat([initial_row, df_diario[[DATA_COL, col, "acumulado"]]], ignore_index=True)
     res = res.sort_values(DATA_COL)
@@ -267,7 +267,7 @@ def get_daily_pnl(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: float =
 
     df_norm = _normalize_df(df, use_r=use_r, valor_risco_usd=valor_risco_usd)
     col = RESULTADO_R_COL if use_r else RESULTADO_USD_COL
-    daily = df_norm.groupby(pd.to_datetime(df_norm[DATA_COL]).dt.date)[col].sum().reset_index()
+    daily = df_norm.groupby(pd.to_datetime(df_norm[DATA_COL], format='mixed', errors='coerce').dt.date)[col].sum().reset_index()
     daily.columns = [DATA_COL, "pnl"]
     daily["dia_ganhou"] = daily["pnl"] > 0
     return daily

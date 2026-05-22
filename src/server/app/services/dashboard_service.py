@@ -23,16 +23,16 @@ def _filter_trades(trades, sub_account_id=None, start_date=None, end_date=None):
         return pd.DataFrame()
     
     df = pd.DataFrame(trades)
-    df['data'] = pd.to_datetime(df['data'])
+    df['data'] = pd.to_datetime(df['data'], format='mixed', errors='coerce')
     
     if sub_account_id:
         df = df[df['conta_id'] == sub_account_id]
         
     if start_date:
-        df = df[df['data'] >= pd.to_datetime(start_date)]
+        df = df[df['data'] >= pd.to_datetime(start_date, format='mixed', errors='coerce')]
         
     if end_date:
-        df = df[df['data'] <= pd.to_datetime(end_date)]
+        df = df[df['data'] <= pd.to_datetime(end_date, format='mixed', errors='coerce')]
         
     return df
 

@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from app.core.auth import get_current_user
-from app.services.firebase_service import save_trade, get_trades, update_trade, delete_trade
+from app.services.firebase_service import (
+    save_trade, get_trades, update_trade, delete_trade,
+    check_csv_trade_exists, get_sub_accounts
+)
 from pydantic import BaseModel
 from datetime import date, datetime
 from typing import Optional, Union
@@ -64,6 +67,7 @@ class TradeUpdate(BaseModel):
 @router.post("/")
 async def create_trade(trade: TradeCreate, user = Depends(get_current_user)):
     user_id = user.get("uid")
+    print(f"RECEBENDO NOVO TRADE: {trade.ativo} para Usuario {user_id}")
     trade_data = trade.model_dump()
     if isinstance(trade_data["data"], (date, datetime)):
         trade_data["data"] = trade_data["data"].isoformat()
@@ -90,6 +94,8 @@ async def create_trade(trade: TradeCreate, user = Depends(get_current_user)):
 
 @router.put("/{trade_id}")
 async def edit_trade(trade_id: str, trade: TradeUpdate, user = Depends(get_current_user)):
+    user_id = user.get("uid")
+    print(f"ATUALIZANDO TRADE {trade_id}: {trade.ativo} para Usuario {user_id}")
     trade_data = trade.model_dump(exclude_unset=True)
     if "data" in trade_data and trade_data["data"]:
         if isinstance(trade_data["data"], (date, datetime)):
@@ -101,7 +107,6 @@ async def edit_trade(trade_id: str, trade: TradeUpdate, user = Depends(get_curre
     if "pnl_usd" in trade_data:
         trade_data["resultado_financeiro"] = trade_data["pnl_usd"]
         
-    user_id = user.get("uid")
     update_trade(user_id, trade_id, **trade_data)
     return {"status": "success", "message": "Trade atualizado com sucesso"}
 
@@ -138,6 +143,136 @@ async def import_trades(file: UploadFile = File(...), user = Depends(get_current
         return {"status": "success", "message": f"{imported_count} trades importados com sucesso"}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+@router.post("/import-csv")
+async def import_csv(
+    file: UploadFile = File(...),
+    sub_account_id: str = Form(...),
+    user = Depends(get_current_user)
+):
+    user_id = user.get("uid")
+    content = await file.read()
+    
+    try:
+        # Check if sub_account_id exists and retrieve risk value
+        sub_accounts = get_sub_accounts(user_id)
+        active_acc = next((a for a in sub_accounts if a.get("id") == sub_account_id), None)
+        if not active_acc:
+            raise HTTPException(status_code=400, detail="Subconta não encontrada ou inválida.")
+            
+        base_risk = 100.0
+        banca = float(active_acc.get("tamanho_banca_usd", 0))
+        risco_pct = float(active_acc.get("risco_pct", 1.0))
+        if banca > 0 and risco_pct > 0:
+            base_risk = (banca * risco_pct) / 100.0
+        else:
+            base_risk = float(active_acc.get("valor_risco_usd", 100.0))
+            
+        # Parse CSV
+        df = pd.read_csv(io.BytesIO(content))
+        
+        # Verify required headers
+        required_cols = ["Tempo", "PnL realizado (valor)", "PnL realizado (moeda)", "Ação"]
+        missing_cols = [col for col in required_cols if col not in df.columns]
+        if missing_cols:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Formato de CSV inválido. Colunas ausentes: {', '.join(missing_cols)}"
+            )
+            
+        import re
+        imported_count = 0
+        
+        for _, row in df.iterrows():
+            tempo_str = str(row.get("Tempo", "")).strip()
+            if not tempo_str or tempo_str.lower() == "nan":
+                continue
+                
+            dt = None
+            for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%Y-%m-%d"):
+                try:
+                    dt = datetime.strptime(tempo_str, fmt)
+                    break
+                except ValueError:
+                    continue
+            
+            if dt is None:
+                try:
+                    dt = datetime.fromisoformat(tempo_str)
+                except Exception:
+                    dt = datetime.now()
+                    
+            data_iso = dt.strftime("%Y-%m-%dT%H:%M:%S")
+            
+            pnl = float(row.get("PnL realizado (valor)", 0.0))
+            acao_text = str(row.get("Ação", ""))
+            
+            # Extract Symbol
+            match = re.search(r"symbol\s+([^\s]+)", acao_text)
+            if match:
+                symbol_raw = match.group(1)
+                symbol_raw = symbol_raw.strip(".,;!")
+                ativo = symbol_raw.split(":")[-1].upper()
+            else:
+                ativo = "UNKNOWN"
+                
+            # Extract Direction
+            acao_lower = acao_text.lower()
+            if "long" in acao_lower:
+                direcao = "LONG"
+            elif "short" in acao_lower:
+                direcao = "SHORT"
+            else:
+                direcao = "LONG" # Fallback
+                
+            # Session
+            hour = dt.hour
+            if 2 <= hour < 9:
+                session = "Londres"
+            elif 9 <= hour < 17:
+                session = "Nova York"
+            else:
+                session = "Ásia"
+                
+            # Calculate R
+            resultado_r = round(pnl / base_risk, 2) if base_risk > 0 else 0.0
+            
+            # Avoid Duplicates
+            if check_csv_trade_exists(user_id, sub_account_id, data_iso, ativo, pnl):
+                continue
+                
+            # Build payload
+            trade_data = {
+                "conta_id": sub_account_id,
+                "data": data_iso,
+                "ativo": ativo,
+                "direcao": direcao,
+                "tipo": direcao,
+                "pnl_usd": pnl,
+                "resultado_financeiro": pnl,
+                "pnl_bruto": pnl,
+                "taxas_fees": 0.0,
+                "resultado_r": resultado_r,
+                "session": session,
+                "setup": "Importado via CSV",
+                "importado_csv": 1,
+                "sentimento": "",
+                "erro_comum": "",
+                "licao_do_dia": "",
+                "mfe": None,
+                "mae": None,
+                "checklist_score": 0,
+                "status_be": "BE" if -0.2 <= resultado_r <= 0.2 else None
+            }
+            
+            save_trade(user_id, trade_data)
+            imported_count += 1
+            
+        return {"status": "success", "imported_count": imported_count}
+    except HTTPException as he:
+        raise he
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Erro ao processar arquivo: {str(e)}")
 
 @router.post("/{trade_id}/concluir-acao")
 async def finish_action(trade_id: str, user = Depends(get_current_user)):

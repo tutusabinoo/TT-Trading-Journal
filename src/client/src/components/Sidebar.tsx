@@ -196,8 +196,8 @@ const Sidebar = () => {
                 </div>
               </div>
             ) : (
-              <div className="flex justify-center mb-4 mt-2">
-                <Briefcase className="w-5 h-5 text-gray-500" title={activeAccount ? activeAccount.nome : "Conta"} />
+              <div className="flex justify-center mb-4 mt-2" title={activeAccount ? activeAccount.nome : "Conta"}>
+                <Briefcase className="w-5 h-5 text-gray-500" />
               </div>
             )}
 

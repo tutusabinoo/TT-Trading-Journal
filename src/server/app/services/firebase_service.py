@@ -141,13 +141,70 @@ def get_trades(user_id, sub_account_id=None):
     if sub_account_id:
         query = query.where(filter=FieldFilter("conta_id", "==", sub_account_id))
         
-    trades_ref = query.order_by("data", direction=firestore.Query.DESCENDING).stream()
-    trades_list = []
-    for doc in trades_ref:
-        t_dict = doc.to_dict()
-        t_dict["id"] = doc.id
-        trades_list.append(t_dict)
-    return trades_list
+    try:
+        trades_ref = query.order_by("data", direction=firestore.Query.DESCENDING).stream()
+        trades_list = []
+        for doc in trades_ref:
+            t_dict = doc.to_dict()
+            t_dict["id"] = doc.id
+            trades_list.append(t_dict)
+        return trades_list
+    except Exception as e:
+        print(f"ERRO AO BUSCAR TRADES (Firestore): {e}")
+        if "index" in str(e).lower():
+            print("DICA: Esta consulta requer um índice no Firestore. Verifique o link no log acima ou crie um índice para 'conta_id' (ASC) e 'data' (DESC).")
+        return []
+
+def check_trade_exists(user_id, sub_account_id, exec_id):
+    """Verifica se um trade com este exec_id já foi importado."""
+    query = db.collection("users").document(user_id).collection("trades")\
+              .where(filter=FieldFilter("conta_id", "==", sub_account_id))\
+              .where(filter=FieldFilter("exec_id", "==", exec_id))\
+              .limit(1).get()
+    return len(query) > 0
+
+def check_csv_trade_exists(user_id, sub_account_id, data, ativo, pnl_usd):
+    """Verifica se um trade com a mesma data, ativo e PnL aproximado já existe para a subconta."""
+    query = db.collection("users").document(user_id).collection("trades")\
+              .where(filter=FieldFilter("conta_id", "==", sub_account_id))\
+              .where(filter=FieldFilter("ativo", "==", ativo))\
+              .where(filter=FieldFilter("data", "==", data))\
+              .get()
+    
+    for doc in query:
+        trade_data = doc.to_dict()
+        db_pnl = float(trade_data.get("pnl_usd", 0.0))
+        if abs(db_pnl - pnl_usd) < 0.001:
+            return True
+    return False
+
+def save_api_credentials(user_id, creds_dict):
+    """Salva credenciais de API externas (Bybit, OKX, etc)."""
+    creds_dict["user_id"] = user_id
+    creds_dict["updated_at"] = firestore.SERVER_TIMESTAMP
+    
+    # Se já existir uma credencial com o mesmo alias para este usuário, atualiza
+    alias = creds_dict.get("alias", "Default")
+    existing = db.collection("api_credentials")\
+                 .where(filter=FieldFilter("user_id", "==", user_id))\
+                 .where(filter=FieldFilter("alias", "==", alias))\
+                 .limit(1).get()
+    
+    if existing:
+        db.collection("api_credentials").document(existing[0].id).update(creds_dict)
+        return existing[0].id
+    else:
+        _, doc_ref = db.collection("api_credentials").add(creds_dict)
+        return doc_ref.id
+
+def get_api_credentials(user_id, alias=None):
+    """Busca credenciais de API vinculadas ao usuário."""
+    query = db.collection("api_credentials").where(filter=FieldFilter("user_id", "==", user_id))
+    if alias:
+        query = query.where(filter=FieldFilter("alias", "==", alias))
+    
+    creds_ref = query.stream()
+    return [{**doc.to_dict(), "id": doc.id} for doc in creds_ref]
 
 def update_trade(user_id, trade_id, **kwargs):
     """Auxiliary function for updates"""

@@ -12,7 +12,10 @@ import {
   Globe,
   Cpu,
   Link as LinkIcon,
-  Smartphone
+  Smartphone,
+  ShieldAlert,
+  BookOpen,
+  Upload
 } from 'lucide-react';
 
 const MOTIVOS_STOP = ["", "Stop de jogo", "Erro técnico/de leitura", "Erro de disciplina"];
@@ -48,7 +51,7 @@ const LancarTrade = () => {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<'manual' | 'api'>('manual');
+  const [mode, setMode] = useState<'manual' | 'csv' | 'api'>('manual');
 
   // Auto-hide success message after 5 seconds
   useEffect(() => {
@@ -80,6 +83,207 @@ const LancarTrade = () => {
     licao_do_dia: "",
     imagem_url: ""
   });
+
+  // API Integration States
+  const [apiFormData, setApiFormData] = useState({
+    api_key: "",
+    api_secret: "",
+    alias: "",
+    linked_account_id: "",
+    start_date: "",
+    end_date: ""
+  });
+  const [savedCredentials, setSavedCredentials] = useState<any[]>([]);
+  const [syncStatus, setSyncStatus] = useState<{ success?: boolean; count?: number; message?: string } | null>(null);
+
+  // CSV Import States
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvSubAccountId, setCsvSubAccountId] = useState(activeAccountId || "");
+  const [dragActive, setDragActive] = useState(false);
+  const [csvImportResult, setCsvImportResult] = useState<{ success?: boolean; count?: number; message?: string } | null>(null);
+
+  // Synchronize csvSubAccountId with activeAccountId
+  useEffect(() => {
+    if (activeAccountId) {
+      setCsvSubAccountId(activeAccountId);
+    }
+  }, [activeAccountId]);
+
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      const file = e.dataTransfer.files[0];
+      if (file.name.endsWith('.csv')) {
+        setCsvFile(file);
+        setError(null);
+      } else {
+        setError("Por favor, envie apenas arquivos no formato CSV.");
+      }
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      if (file.name.endsWith('.csv')) {
+        setCsvFile(file);
+        setError(null);
+      } else {
+        setError("Por favor, envie apenas arquivos no formato CSV.");
+      }
+    }
+  };
+
+  const handleImportCsv = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setCsvImportResult(null);
+    setLoading(true);
+
+    if (!csvSubAccountId) {
+      setError("Selecione um portfólio de destino para os trades.");
+      setLoading(false);
+      return;
+    }
+
+    if (!csvFile) {
+      setError("Selecione ou arraste um arquivo CSV para importar.");
+      setLoading(false);
+      return;
+    }
+
+    const formDataObj = new FormData();
+    formDataObj.append("file", csvFile);
+    formDataObj.append("sub_account_id", csvSubAccountId);
+
+    try {
+      const res = await axios.post('/api/v1/trades/import-csv', formDataObj, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      if (res.data.status === 'success') {
+        const count = res.data.imported_count;
+        setCsvImportResult({
+          success: true,
+          count,
+          message: `Sucesso! ${count} trades foram importados para o seu diário.`
+        });
+        setSuccess(`${count} trades importados com sucesso!`);
+        setCsvFile(null);
+      }
+    } catch (err: any) {
+      console.error(err);
+      setError(err.response?.data?.detail || "Erro ao processar o arquivo CSV. Verifique a estrutura das colunas.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Load existing credentials on mount or mode change
+  useEffect(() => {
+    if (mode === 'api' && token) {
+      axios.get('/api/v1/integrations/bybit/credentials', {
+        headers: { Authorization: `Bearer ${token}` }
+      }).then(res => {
+        setSavedCredentials(res.data || []);
+        if (res.data && res.data.length > 0) {
+          // If there's a match for current active account, pre-fill it
+          const match = res.data.find((c: any) => c.linked_account_id === activeAccountId);
+          const latest = match || res.data[0];
+          setApiFormData(prev => ({
+            ...prev,
+            api_key: latest.api_key,
+            alias: latest.alias,
+            linked_account_id: latest.linked_account_id || activeAccountId || ""
+          }));
+        }
+      }).catch(console.error);
+    }
+  }, [mode, token, activeAccountId]);
+
+  const handleApiChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    
+    if (name === 'linked_account_id') {
+      const match = savedCredentials.find(c => c.linked_account_id === value);
+      const accountName = accounts.find(a => a.id === value)?.nome || "";
+      
+      setApiFormData(prev => ({
+        ...prev,
+        linked_account_id: value,
+        alias: accountName, // Use account name as alias
+        api_key: match ? match.api_key : "",
+        api_secret: "" // Always clear secret for security/re-entry
+      }));
+    } else {
+      setApiFormData(prev => ({ ...prev, [name]: value }));
+    }
+  };
+
+  const handleSyncTrades = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSyncStatus(null);
+    setLoading(true);
+
+    if (!apiFormData.linked_account_id) {
+      setError("Selecione uma conta de destino para os trades.");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      // 1. Salvar credenciais e vínculo
+      await axios.post('/api/v1/integrations/bybit/credentials', {
+        api_key: apiFormData.api_key,
+        api_secret: apiFormData.api_secret,
+        alias: apiFormData.alias,
+        linked_account_id: apiFormData.linked_account_id
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      // 2. Sincronizar
+      const response = await axios.post('/api/v1/integrations/bybit/sync', {
+        alias: apiFormData.alias,
+        target_account_id: apiFormData.linked_account_id,
+        start_date: apiFormData.start_date || null,
+        end_date: apiFormData.end_date || null
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (response.data.status === 'success') {
+        setSyncStatus({ 
+          success: true, 
+          count: response.data.imported_count,
+          message: `${response.data.imported_count} trades sincronizados com sucesso!`
+        });
+        setSuccess(`${response.data.imported_count} trades da Bybit sincronizados!`);
+      }
+    } catch (err: any) {
+      console.error(err);
+      setError(err.response?.data?.detail || "Falha na sincronização via API.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -193,7 +397,9 @@ const LancarTrade = () => {
           <p className="text-slate-400 mt-2">
             {mode === 'manual' 
               ? `Registro manual sincronizado com as configurações de risco de $${baseRiskUsd.toFixed(2)} por 1R.`
-              : 'Conecte suas contas para sincronização automática de trades.'}
+              : mode === 'csv'
+                ? 'Importe em lote arquivos de exportação de Paper Trading do TradingView.'
+                : 'Conecte suas contas para sincronização automática de trades.'}
           </p>
         </div>
 
@@ -209,6 +415,17 @@ const LancarTrade = () => {
           >
             <PlusCircle className="w-4 h-4" />
             Lançamento Manual
+          </button>
+          <button 
+            onClick={() => setMode('csv')}
+            className={`px-6 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all duration-300 flex items-center gap-2 ${
+              mode === 'csv' 
+                ? 'bg-orange-500 text-black shadow-lg shadow-orange-500/20' 
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Upload className="w-4 h-4" />
+            Importar CSV
           </button>
           <button 
             onClick={() => setMode('api')}
@@ -378,46 +595,265 @@ const LancarTrade = () => {
         </button>
 
         </form>
-      ) : (
-        /* --- API INTEGRATION VIEW --- */
+      ) : mode === 'csv' ? (
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-          <div className="bg-[#13171f] border border-white/5 rounded-3xl p-10 text-center relative overflow-hidden">
-            {/* Background Glow */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1/2 h-1/2 bg-blue-500/10 blur-[120px] pointer-events-none" />
-            
-            <div className="relative z-10 max-w-2xl mx-auto">
-              <div className="inline-flex p-4 bg-blue-500/10 rounded-2xl mb-6">
-                <Cpu className="w-12 h-12 text-blue-500 animate-pulse" />
+          <div className="bg-[#13171f] border border-white/5 rounded-3xl p-8 md:p-12">
+            <div className="max-w-4xl mx-auto">
+              <div className="flex items-center gap-6 mb-10">
+                <div className="p-4 bg-orange-500/10 rounded-2xl">
+                  <Upload className="w-10 h-10 text-orange-500" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black text-white italic uppercase tracking-tighter">
+                    Importar Histórico via CSV
+                  </h2>
+                  <p className="text-slate-400 text-sm">Carregue o arquivo de exportação de Paper Trading do TradingView para processamento em lote.</p>
+                </div>
               </div>
-              <h2 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-4">
-                Sincronização Automática
-              </h2>
-              <p className="text-slate-400 text-lg mb-10 leading-relaxed">
-                Estamos trabalhando arduamente para integrar o <span className="text-white font-bold italic">TT Terminal</span> diretamente com suas corretoras favoritas. Em breve, seus trades aparecerão aqui automaticamente via API.
-              </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                {BROKERS.map((broker) => (
-                  <div 
-                    key={broker.name}
-                    className="bg-[#0e1117] border border-white/5 p-6 rounded-2xl group hover:border-blue-500/30 transition-all duration-500"
-                  >
-                    <div className="flex flex-col items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center overflow-hidden group-hover:scale-110 transition-transform duration-500">
-                        <Globe className="w-6 h-6 text-slate-500" />
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                <div className="lg:col-span-2 space-y-8">
+                  <form onSubmit={handleImportCsv} className="space-y-6">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Conta / Portfólio de Destino</label>
+                      <select 
+                        required 
+                        value={csvSubAccountId} 
+                        onChange={(e) => setCsvSubAccountId(e.target.value)}
+                        className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-orange-500 outline-none"
+                      >
+                        <option value="">Selecione o Portfólio...</option>
+                        {accounts.map(acc => (
+                          <option key={acc.id} value={acc.id}>{acc.nome}</option>
+                        ))}
+                      </select>
+                      <p className="text-[10px] text-slate-500 mt-2 italic">
+                        * Os trades importados serão vinculados a esta subconta.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Arquivo CSV</label>
+                      <div 
+                        onDragEnter={handleDrag}
+                        onDragOver={handleDrag}
+                        onDragLeave={handleDrag}
+                        onDrop={handleDrop}
+                        className={`border-2 border-dashed rounded-2xl p-10 flex flex-col items-center justify-center transition-all cursor-pointer ${
+                          dragActive 
+                            ? 'border-orange-500 bg-orange-500/5' 
+                            : csvFile 
+                              ? 'border-emerald-500 bg-emerald-500/5' 
+                              : 'border-white/10 hover:border-orange-500/50 bg-[#0e1117]'
+                        }`}
+                      >
+                        <input 
+                          type="file" 
+                          id="csv-file-upload" 
+                          accept=".csv"
+                          onChange={handleFileChange}
+                          className="hidden" 
+                        />
+                        <label htmlFor="csv-file-upload" className="cursor-pointer flex flex-col items-center justify-center text-center w-full h-full">
+                          {csvFile ? (
+                            <>
+                              <Check className="w-12 h-12 text-emerald-500 mb-4 animate-bounce" />
+                              <span className="text-white font-bold text-sm block mb-1">{csvFile.name}</span>
+                              <span className="text-slate-400 text-xs">{(csvFile.size / 1024).toFixed(2)} KB • Clique para alterar</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="w-12 h-12 text-slate-500 mb-4 group-hover:text-orange-500 transition-colors" />
+                              <span className="text-slate-300 font-medium text-sm block mb-1">Arraste e solte seu CSV aqui</span>
+                              <span className="text-slate-500 text-xs">ou clique para navegar no computador</span>
+                            </>
+                          )}
+                        </label>
                       </div>
-                      <div className="text-center">
-                        <p className="text-white font-black uppercase italic tracking-tighter">{broker.name}</p>
-                        <p className="text-[10px] text-slate-500 font-bold uppercase mt-1">{broker.category}</p>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={loading || !csvFile}
+                      className="w-full bg-orange-500 text-black font-black uppercase tracking-widest italic py-4 rounded-xl hover:bg-orange-600 transition-colors flex items-center justify-center gap-2 shadow-xl shadow-orange-500/20 disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      {loading ? (
+                        <><Loader2 className="w-6 h-6 animate-spin" /> Importando e catalogando...</>
+                      ) : (
+                        <><Check className="w-5 h-5" />Iniciar Importação</>
+                      )}
+                    </button>
+                  </form>
+
+                  {csvImportResult?.success && (
+                    <div className="bg-emerald-500/10 border border-emerald-500/20 p-6 rounded-2xl flex items-center gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                      <div className="bg-emerald-500 p-2 rounded-xl">
+                        <Check className="w-6 h-6 text-black" />
                       </div>
-                      <div className="px-3 py-1 bg-orange-500/10 border border-orange-500/20 rounded-full">
-                        <span className="text-[9px] font-black text-orange-500 uppercase tracking-widest italic">Integração em progresso</span>
+                      <div>
+                        <p className="text-white font-bold">{csvImportResult.message}</p>
+                        <p className="text-emerald-500/60 text-xs">Todos os dados técnicos foram cadastrados de forma automatizada no Firestore.</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-6">
+                  <div className="bg-white/5 border border-white/10 p-6 rounded-2xl">
+                    <h4 className="text-white font-black uppercase italic tracking-tighter text-sm mb-4">Modelo Recomendado</h4>
+                    <p className="text-xs text-slate-400 mb-4 leading-relaxed">
+                      Seu arquivo CSV deve conter pelo menos as seguintes colunas obrigatórias com os cabeçalhos exatos:
+                    </p>
+                    <div className="space-y-2 text-[11px] font-mono text-slate-300">
+                      <div className="bg-[#0e1117] p-2 rounded border border-white/5">
+                        Tempo
+                      </div>
+                      <div className="bg-[#0e1117] p-2 rounded border border-white/5">
+                        PnL realizado (valor)
+                      </div>
+                      <div className="bg-[#0e1117] p-2 rounded border border-white/5">
+                        PnL realizado (moeda)
+                      </div>
+                      <div className="bg-[#0e1117] p-2 rounded border border-white/5">
+                        Ação
                       </div>
                     </div>
                   </div>
-                ))}
+
+                  <div className="bg-orange-500/5 border border-orange-500/20 p-6 rounded-2xl">
+                    <h4 className="text-orange-500 font-black uppercase italic tracking-tighter text-sm mb-4">Regras de Catalogação</h4>
+                    <ul className="text-xs text-slate-400 space-y-3 leading-relaxed">
+                      <li>• <strong className="text-white">Ativos:</strong> Extraídos via regex da coluna <em>Ação</em> (ex: <code>FX:NZDUSD</code> vira <code>NZDUSD</code>).</li>
+                      <li>• <strong className="text-white">Direção:</strong> Identificada por palavras-chave (<code>long</code> / <code>short</code>) na descrição da ação.</li>
+                      <li>• <strong className="text-white">Sessões:</strong> Calculadas automaticamente conforme o horário do trade (Londres das 02h-09h, NY das 09h-17h, restante Ásia).</li>
+                      <li>• <strong className="text-white">Evitar duplicados:</strong> O sistema rejeita automaticamente entradas idênticas que compartilham o mesmo par (ativo), PnL e data precisa.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <div className="bg-[#13171f] border border-white/5 rounded-3xl p-8 md:p-12">
+            <div className="max-w-4xl mx-auto">
+              <div className="flex items-center gap-6 mb-10">
+                <div className="p-4 bg-blue-500/10 rounded-2xl">
+                  <Cpu className="w-10 h-10 text-blue-500" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black text-white italic uppercase tracking-tighter">
+                    Configuração Bybit API V5
+                  </h2>
+                  <p className="text-slate-400 text-sm">Preencha suas chaves para importar trades automaticamente.</p>
+                </div>
               </div>
 
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                <div className="lg:col-span-2 space-y-8">
+                  <form onSubmit={handleSyncTrades} className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Conta / Portfólio de Destino</label>
+                        <select 
+                          required 
+                          name="linked_account_id" 
+                          value={apiFormData.linked_account_id} 
+                          onChange={handleApiChange}
+                          className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-blue-500 outline-none"
+                        >
+                          <option value="">Selecione o Portfólio...</option>
+                          {accounts.map(acc => (
+                            <option key={acc.id} value={acc.id}>{acc.nome}</option>
+                          ))}
+                        </select>
+                        <p className="text-[10px] text-slate-500 mt-2 italic">
+                          * As chaves de API serão vinculadas permanentemente a este portfólio.
+                        </p>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">API Key</label>
+                        <input required name="api_key" value={apiFormData.api_key} onChange={handleApiChange} placeholder="Chave da Bybit" className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-blue-500 outline-none" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">API Secret</label>
+                        <input required type="password" name="api_secret" value={apiFormData.api_secret} onChange={handleApiChange} placeholder="Secret da Bybit" className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-blue-500 outline-none" />
+                      </div>
+                    </div>
+
+                    <div className="pt-6 border-t border-white/5">
+                      <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-6 flex items-center gap-2">
+                        <Activity className="w-4 h-4" /> Período de Sincronização
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Data Inicial</label>
+                          <input type="date" name="start_date" value={apiFormData.start_date} onChange={handleApiChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-blue-500 outline-none" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Data Final</label>
+                          <input type="date" name="end_date" value={apiFormData.end_date} onChange={handleApiChange} className="w-full bg-[#0e1117] border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-1 focus:ring-blue-500 outline-none" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full bg-blue-600 text-white font-black uppercase tracking-widest italic py-4 rounded-xl hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 shadow-xl shadow-blue-500/20 disabled:opacity-50"
+                    >
+                      {loading ? (
+                        <><Loader2 className="w-6 h-6 animate-spin" /> Sincronizando com Bybit...</>
+                      ) : (
+                        <><LinkIcon className="w-5 h-5" />Sincronizar Trades</>
+                      )}
+                    </button>
+                  </form>
+
+                  {syncStatus?.success && (
+                    <div className="bg-emerald-500/10 border border-emerald-500/20 p-6 rounded-2xl flex items-center gap-4">
+                      <div className="bg-emerald-500 p-2 rounded-xl">
+                        <Check className="w-6 h-6 text-black" />
+                      </div>
+                      <div>
+                        <p className="text-white font-bold">{syncStatus.message}</p>
+                        <p className="text-emerald-500/60 text-xs">Seus trades foram importados para a conta ativa.</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-6">
+                  <div className="bg-orange-500/5 border border-orange-500/20 p-6 rounded-2xl">
+                    <div className="flex items-center gap-3 mb-4">
+                      <ShieldAlert className="w-5 h-5 text-orange-500" />
+                      <h4 className="text-orange-500 font-black uppercase italic tracking-tighter text-sm">Segurança</h4>
+                    </div>
+                    <ul className="text-xs text-slate-400 space-y-3 leading-relaxed">
+                      <li>• Crie sua API Key na Bybit com permissão apenas de <strong className="text-white">Leitura (Read-Only)</strong>.</li>
+                      <li>• Nunca dê permissão de <strong className="text-red-500">Saque (Withdraw)</strong> ou <strong className="text-red-500">Transferência</strong>.</li>
+                      <li>• O TT Terminal utiliza suas chaves apenas para ler o histórico de execuções finalizadas.</li>
+                    </ul>
+                  </div>
+
+                  <div className="bg-white/5 border border-white/10 p-6 rounded-2xl">
+                    <h4 className="text-white font-black uppercase italic tracking-tighter text-sm mb-4">Brokers Disponíveis</h4>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl">
+                        <span className="text-white text-xs font-bold">Bybit V5</span>
+                        <span className="bg-blue-500 text-white text-[8px] font-black px-2 py-0.5 rounded uppercase tracking-widest">Ativo</span>
+                      </div>
+                      {['Binance', 'OKX', 'BitGet'].map(b => (
+                        <div key={b} className="flex items-center justify-between p-3 bg-white/5 border border-white/5 rounded-xl opacity-40">
+                          <span className="text-slate-400 text-xs font-bold">{b}</span>
+                          <span className="text-[8px] font-black uppercase tracking-widest italic">Em breve</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
