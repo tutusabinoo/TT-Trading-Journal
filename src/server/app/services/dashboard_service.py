@@ -23,16 +23,25 @@ def _filter_trades(trades, sub_account_id=None, start_date=None, end_date=None):
         return pd.DataFrame()
     
     df = pd.DataFrame(trades)
-    df['data'] = pd.to_datetime(df['data'], format='mixed', errors='coerce')
+    
+    # Conversão flexível para lidar com formatos mistos e NaT
+    df['data'] = pd.to_datetime(df['data'], errors='coerce', utc=True).dt.tz_localize(None)
+    
+    # Remove trades com datas inválidas para evitar erros 500
+    df = df.dropna(subset=['data'])
     
     if sub_account_id:
         df = df[df['conta_id'] == sub_account_id]
         
     if start_date:
-        df = df[df['data'] >= pd.to_datetime(start_date, format='mixed', errors='coerce')]
+        start_ts = pd.to_datetime(start_date, errors='coerce', utc=True).tz_localize(None)
+        if pd.notnull(start_ts):
+            df = df[df['data'] >= start_ts]
         
     if end_date:
-        df = df[df['data'] <= pd.to_datetime(end_date, format='mixed', errors='coerce')]
+        end_ts = pd.to_datetime(end_date, errors='coerce', utc=True).tz_localize(None)
+        if pd.notnull(end_ts):
+            df = df[df['data'] <= end_ts]
         
     return df
 
