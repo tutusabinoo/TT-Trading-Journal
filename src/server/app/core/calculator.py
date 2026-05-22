@@ -52,7 +52,8 @@ def _normalize_df(df: pd.DataFrame, use_r: bool = True, valor_risco_usd: float =
         raise ValueError(f"Coluna obrigatória ausente: {DATA_COL}")
     
     # Conversão flexível para evitar erros com formatos mistos
-    df_norm[DATA_COL] = pd.to_datetime(df_norm[DATA_COL], errors='coerce', utc=True).dt.tz_localize(None)
+    df_norm[DATA_COL] = df_norm[DATA_COL].astype(str).str.replace('T', ' ').str.split('.').str[0]
+    df_norm[DATA_COL] = pd.to_datetime(df_norm[DATA_COL], errors='coerce', format='mixed')
     df_norm = df_norm.dropna(subset=[DATA_COL])
     
     df_norm = df_norm.sort_values(DATA_COL)
@@ -123,7 +124,7 @@ def get_accumulated_series(df: pd.DataFrame, use_r: bool = True, valor_risco_usd
     df_diario = df_norm.groupby(df_norm[DATA_COL].dt.date)[col].sum().reset_index()
     df_diario.columns = [DATA_COL, col]
     df_diario["acumulado"] = df_diario[col].cumsum() + initial_balance
-    anchor_ts = pd.to_datetime(start_date, errors='coerce', utc=True).tz_localize(None) if start_date is not None else None
+    anchor_ts = pd.to_datetime(start_date, errors='coerce', format='mixed') if start_date is not None else None
     anchor_date = anchor_ts.date() if anchor_ts is not None else df_diario[DATA_COL].iloc[0]
     initial_row = pd.DataFrame([{DATA_COL: anchor_date, col: 0, "acumulado": initial_balance}])
     res = pd.concat([initial_row, df_diario[[DATA_COL, col, "acumulado"]]], ignore_index=True)

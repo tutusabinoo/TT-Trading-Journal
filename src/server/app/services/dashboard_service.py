@@ -19,13 +19,22 @@ from app.core.calculator import (
 )
 
 def _filter_trades(trades, sub_account_id=None, start_date=None, end_date=None):
+    print(f"\n===== DEBUG HISTÓRICO: Total de trades brutos retornados do Firestore: {len(trades)} =====")
+    if len(trades) > 0:
+        print(f"Exemplo do primeiro trade recebido: {trades[0]}")
+        print(f"Exemplos de campos 'data' e 'sub_account_id' presentes no banco:")
+        for t in trades[:5]:
+            print(f" -> ID: {t.get('id')} | Data: {t.get('data')} | SubConta: {t.get('sub_account_id') or t.get('conta_id')}")
+    print("====================================================================\n")
+
     if not trades:
         return pd.DataFrame()
     
     df = pd.DataFrame(trades)
     
-    # Conversão flexível para lidar com formatos mistos e NaT
-    df['data'] = pd.to_datetime(df['data'], errors='coerce', utc=True).dt.tz_localize(None)
+    # Limpeza prévia de strings e conversão robusta para evitar NaT
+    df['data'] = df['data'].astype(str).str.replace('T', ' ').str.split('.').str[0]
+    df['data'] = pd.to_datetime(df['data'], errors='coerce', format='mixed')
     
     # Remove trades com datas inválidas para evitar erros 500
     df = df.dropna(subset=['data'])
@@ -34,12 +43,12 @@ def _filter_trades(trades, sub_account_id=None, start_date=None, end_date=None):
         df = df[df['conta_id'] == sub_account_id]
         
     if start_date:
-        start_ts = pd.to_datetime(start_date, errors='coerce', utc=True).tz_localize(None)
+        start_ts = pd.to_datetime(start_date, errors='coerce', format='mixed')
         if pd.notnull(start_ts):
             df = df[df['data'] >= start_ts]
         
     if end_date:
-        end_ts = pd.to_datetime(end_date, errors='coerce', utc=True).tz_localize(None)
+        end_ts = pd.to_datetime(end_date, errors='coerce', format='mixed')
         if pd.notnull(end_ts):
             df = df[df['data'] <= end_ts]
         
