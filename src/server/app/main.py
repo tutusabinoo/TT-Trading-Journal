@@ -25,6 +25,23 @@ app = FastAPI(
     openapi_url="/api/v1/openapi.json"
 )
 
+# Set all CORS enabled origins
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173", 
+        "http://localhost:5174", 
+        "http://127.0.0.1:5173", 
+        "http://127.0.0.1:5174", 
+        "https://trading-terminal.com.br", 
+        "https://www.trading-terminal.com.br", 
+        "https://tt-trading-terminal.vercel.app"
+    ], 
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 from app.api.v1.endpoints.mentor import router as mentor_router
 from app.api.v1.endpoints.dashboard import router as dashboard_router
 from app.api.v1.endpoints.trades import router as trades_router
@@ -35,16 +52,6 @@ from app.api.v1.endpoints.macro import router as macro_router
 from app.api.v1.endpoints.library import router as library_router
 from app.api.v1.endpoints.payments import router as payments_router
 from app.api.v1.endpoints.integrations import router as integrations_router
-
-# Set all CORS enabled origins
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174", "https://trading-terminal.com.br", "https://www.trading-terminal.com.br", "https://tt-trading-terminal.vercel.app"], 
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 # Include Routers
 app.include_router(mentor_router, prefix="/api/v1/mentor", tags=["mentor"])
 app.include_router(dashboard_router, prefix="/api/v1/dashboard", tags=["dashboard"])
