@@ -3,6 +3,7 @@ import { BookOpen, Brain, ShieldAlert, LineChart, TrendingUp, Layers, ChevronDow
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AuthContext } from '../contexts/AuthContext';
+import api from '../services/api';
 
 type TabId = 'psicologia' | 'risco' | 'tecnica' | 'grafica' | 'institucional' | 'elliot';
 
@@ -51,15 +52,9 @@ const BibliotecaPage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetch('/api/v1/library/institutional-content', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
+      const response = await api.get('/library/institutional-content');
       
-      if (!response.ok) {
-        throw new Error('Falha ao buscar o conteúdo institucional.');
-      }
-      
-      const result = await response.json();
+      const result = response.data;
       setData(result);
       // Expand the first episode by default
       if (result.episodes && result.episodes.length > 0) {
