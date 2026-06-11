@@ -39,7 +39,7 @@ from app.api.v1.endpoints.integrations import router as integrations_router
 # Set all CORS enabled origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174", "https://trading-terminal.com.br", "https://www.trading-terminal.com.br"], 
+    allow_origins=["http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174", "https://trading-terminal.com.br", "https://www.trading-terminal.com.br", "https://tt-trading-terminal.vercel.app"], 
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -8,6 +8,7 @@ import {
 } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import { auth } from '../services/firebase';
+import api from '../services/api';
 
 interface AuthContextType {
   user: User | null;
@@ -38,11 +39,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         
         // Fetch mentor status
         try {
-          // Usamos fetch puro aqui para evitar circular dependency com api.ts se necessário
-          const res = await fetch('/api/v1/config/me', {
+          const res = await api.get('/config/me', {
             headers: { 'Authorization': `Bearer ${idToken}` }
           });
-          const data = await res.json();
+          const data = res.data;
           setIsMentor(data.is_adm || currentUser.email === 'arthursabino08@gmail.com');
         } catch (error) {
           console.error("Erro ao verificar status de mentor:", error);
