@@ -34,10 +34,11 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setLoading(true);
     try {
       const response = await api.get('/config/accounts');
-      setAccounts(response.data);
+      const data = response.data;
+      setAccounts(Array.isArray(data) ? data : []);
       
-      if (response.data.length > 0 && !activeAccountId) {
-        setActiveAccountId(response.data[0].id);
+      if (Array.isArray(data) && data.length > 0 && !activeAccountId) {
+        setActiveAccountId(data[0].id);
       }
     } catch (error: any) {
       console.error('Erro ao buscar contas:', error);
@@ -65,7 +66,7 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const activeAccount = accounts.find(a => a.id === activeAccountId) || null;
+  const activeAccount = (accounts || []).find(a => a.id === activeAccountId) || null;
 
   useEffect(() => {
     if (user) {

@@ -119,7 +119,7 @@ const BibliotecaPage: React.FC = () => {
           <div className="h-px bg-slate-800 w-full mt-6"></div>
         </div>
 
-        {data.episodes.map((ep, index) => {
+        {(Array.isArray(data.episodes) ? data.episodes : []).map((ep, index) => {
           const isExpanded = expandedEpisodes.has(index);
           return (
             <div key={index} className="bg-slate-900/50 border border-slate-800 rounded-xl overflow-hidden transition-all hover:border-slate-700">

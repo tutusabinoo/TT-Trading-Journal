@@ -201,11 +201,12 @@ const LancarTrade = () => {
       axios.get('/api/v1/integrations/bybit/credentials', {
         headers: { Authorization: `Bearer ${token}` }
       }).then(res => {
-        setSavedCredentials(res.data || []);
-        if (res.data && res.data.length > 0) {
+        const dataToMap = Array.isArray(res.data) ? res.data : [];
+        setSavedCredentials(dataToMap);
+        if (dataToMap.length > 0) {
           // If there's a match for current active account, pre-fill it
-          const match = res.data.find((c: any) => c.linked_account_id === activeAccountId);
-          const latest = match || res.data[0];
+          const match = dataToMap.find((c: any) => c.linked_account_id === activeAccountId);
+          const latest = match || dataToMap[0];
           setApiFormData(prev => ({
             ...prev,
             api_key: latest.api_key,

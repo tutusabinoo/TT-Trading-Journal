@@ -52,7 +52,8 @@ const Historico = () => {
       });
       
       // Normalização de Dados Legados vs Modernos
-      const normalized = res.data.map((t: any) => {
+      const dataToMap = Array.isArray(res.data) ? res.data : [];
+      const normalized = dataToMap.map((t: any) => {
         const direcao = (t.direcao || t.tipo || 'LONG').toUpperCase();
         const pnl = t.pnl_usd ?? t.resultado_financeiro ?? 0;
         const risk = t.valor_risco_r ?? 100;

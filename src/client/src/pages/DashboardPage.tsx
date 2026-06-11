@@ -99,8 +99,8 @@ const DashboardPage: React.FC = () => {
       setData({
         summary: summaryRes.data || {},
         analytics: analyticsRes.data || {},
-        trades: tradesRes.data || [],
-        equityCurve: analyticsRes.data?.equity_curve || []
+        trades: Array.isArray(tradesRes.data) ? tradesRes.data : [],
+        equityCurve: Array.isArray(analyticsRes.data?.equity_curve) ? analyticsRes.data.equity_curve : []
       });
     } catch (err) {
       console.error("Error fetching dashboard data:", err);
