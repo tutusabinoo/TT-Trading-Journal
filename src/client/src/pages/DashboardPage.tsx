@@ -59,6 +59,23 @@ const DashboardPage: React.FC = () => {
     return data.trades.filter((t: any) => t.data && t.data.startsWith(selectedDate));
   }, [data?.trades, selectedDate]);
 
+  const getDateParams = () => {
+    let start_date = "";
+    let end_date = "";
+
+    if (dateRange === 'Mensal') {
+      const start = new Date(selectedYear, selectedMonth, 1);
+      const end = new Date(selectedYear, selectedMonth + 1, 0);
+      start_date = start.toISOString().split('T')[0];
+      end_date = end.toISOString().split('T')[0];
+    } else if (dateRange === 'Personalizado') {
+      start_date = customStart;
+      end_date = customEnd;
+    }
+    
+    return { start_date, end_date };
+  };
+
   const fetchDashboardData = async () => {
     if (!activeAccountId) {
       if (!accountsLoading) {
@@ -69,18 +86,7 @@ const DashboardPage: React.FC = () => {
 
     setLoading(true);
     try {
-      let start_date = "";
-      let end_date = "";
-
-      if (dateRange === 'Mensal') {
-        const start = new Date(selectedYear, selectedMonth, 1);
-        const end = new Date(selectedYear, selectedMonth + 1, 0);
-        start_date = start.toISOString().split('T')[0];
-        end_date = end.toISOString().split('T')[0];
-      } else if (dateRange === 'Personalizado') {
-        start_date = customStart;
-        end_date = customEnd;
-      }
+      const { start_date, end_date } = getDateParams();
 
       const params = `use_r=${useR}&sub_account_id=${activeAccountId}&start_date=${start_date}&end_date=${end_date}`;
 
@@ -122,12 +128,14 @@ const DashboardPage: React.FC = () => {
   const handleExportPdf = async () => {
     try {
       setLoading(true);
+      const { start_date, end_date } = getDateParams();
+      
       const response = await api.get('/dashboard/report/pdf', {
         params: {
           sub_account_id: activeAccountId,
           use_r: useR,
-          start_date: customStart || undefined,
-          end_date: customEnd || undefined
+          start_date: start_date || undefined,
+          end_date: end_date || undefined
         },
         responseType: 'blob'
       });
