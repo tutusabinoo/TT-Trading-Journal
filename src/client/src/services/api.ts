@@ -1,8 +1,16 @@
 import axios from 'axios';
 import { auth } from './firebase';
 
+const getBaseUrl = () => {
+  let url = import.meta.env.VITE_API_URL || 'https://tt-trading-journal.onrender.com/api/v1';
+  if (url.endsWith('/api')) {
+    url += '/v1';
+  }
+  return url;
+};
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'https://tt-trading-journal.onrender.com/api/v1',
+  baseURL: getBaseUrl(),
   headers: {
     'Content-Type': 'application/json',
   },
