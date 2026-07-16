@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { useAccounts } from '../contexts/AccountContext';
 import {
@@ -170,7 +170,7 @@ const LancarTrade = () => {
     formDataObj.append("sub_account_id", csvSubAccountId);
 
     try {
-      const res = await axios.post('/api/v1/trades/import-csv', formDataObj, {
+      const res = await api.post('/trades/import-csv', formDataObj, {
         headers: {
           'Content-Type': 'multipart/form-data',
           Authorization: `Bearer ${token}`
@@ -198,7 +198,7 @@ const LancarTrade = () => {
   // Load existing credentials on mount or mode change
   useEffect(() => {
     if (mode === 'api' && token) {
-      axios.get('/api/v1/integrations/bybit/credentials', {
+      api.get('/integrations/bybit/credentials', {
         headers: { Authorization: `Bearer ${token}` }
       }).then(res => {
         const dataToMap = Array.isArray(res.data) ? res.data : [];
@@ -251,7 +251,7 @@ const LancarTrade = () => {
 
     try {
       // 1. Salvar credenciais e vínculo
-      await axios.post('/api/v1/integrations/bybit/credentials', {
+      await api.post('/integrations/bybit/credentials', {
         api_key: apiFormData.api_key,
         api_secret: apiFormData.api_secret,
         alias: apiFormData.alias,
@@ -261,7 +261,7 @@ const LancarTrade = () => {
       });
 
       // 2. Sincronizar
-      const response = await axios.post('/api/v1/integrations/bybit/sync', {
+      const response = await api.post('/integrations/bybit/sync', {
         alias: apiFormData.alias,
         target_account_id: apiFormData.linked_account_id,
         start_date: apiFormData.start_date || null,
@@ -358,7 +358,7 @@ const LancarTrade = () => {
         checklist_score: parseInt(formData.checklist_score, 10)
       };
 
-      const response = await axios.post('/api/v1/trades/', payload, {
+      const response = await api.post('/trades', payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
 

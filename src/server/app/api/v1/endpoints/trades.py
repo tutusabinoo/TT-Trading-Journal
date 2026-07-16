@@ -64,7 +64,7 @@ class TradeUpdate(BaseModel):
     importado_csv: Optional[int] = None
     acao: Optional[str] = None
 
-@router.post("/")
+@router.post("")
 async def create_trade(trade: TradeCreate, user = Depends(get_current_user)):
     user_id = user.get("uid")
     print(f"RECEBENDO NOVO TRADE: {trade.ativo} para Usuario {user_id}")
